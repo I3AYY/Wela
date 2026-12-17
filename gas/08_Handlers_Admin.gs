@@ -42,10 +42,11 @@ function handleQuotaGet_(token, payload) {
   });
 
   var cats = getAllCategoriesCached_(false);
+  var deptCats = resolveCategoriesForDepartment_(cats, deptId);
   var shiftCats = [];
-  for (var c = 0; c < cats.length; c++) {
-    if (String(cats[c].GroupType) === 'shift' && toBool_(cats[c].IsActive)) {
-      shiftCats.push(categoryRowToDto_(cats[c]));
+  for (var c = 0; c < deptCats.length; c++) {
+    if (String(deptCats[c].GroupType) === 'shift' && toBool_(deptCats[c].IsActive)) {
+      shiftCats.push(categoryRowToDto_(deptCats[c]));
     }
   }
 
@@ -219,10 +220,12 @@ function handleQuotaSave_(token, payload) {
         defaultScopeMap[normalizeScopeKey_(finalQuotas[dq].ScopeKey)] = true;
       }
     }
+    var deptCats = resolveCategoriesForDepartment_(cats, deptId);
     var requiredScopes = [LEAVE_POOL_SCOPE];
-    for (var c = 0; c < cats.length; c++) {
-      if (String(cats[c].GroupType) === 'shift' && toBool_(cats[c].IsActive) && toBool_(cats[c].ConsumesQuota)) {
-        requiredScopes.push(String(cats[c].CategoryID));
+    for (var c = 0; c < deptCats.length; c++) {
+      if (String(deptCats[c].GroupType) === 'shift' && toBool_(deptCats[c].IsActive) && toBool_(deptCats[c].ConsumesQuota)) {
+        var scopeReq = effectiveCategoryScopeKey_(deptCats[c]);
+        if (scopeReq) requiredScopes.push(scopeReq);
       }
     }
     var allConfigured = true;
@@ -615,23 +618,22 @@ function handleAdminCategoriesSave_(token, payload) {
   var actor = requireAuth_(token, ['admin']);
   var p = payload || {};
   var categoryId = String(pickPayload_(p, 'categoryId', 'category_id', '')).trim();
-  var groupType = String(pickPayload_(p, 'groupType', 'group_type', '')).trim().toLowerCase();
-  var name = String(p.name || '').trim();
-  var shortLabel = String(pickPayload_(p, 'shortLabel', 'short_label', name.slice(0, 12))).trim();
-  var timeRange = String(pickPayload_(p, 'timeRange', 'time_range', '')).trim();
-  var dayRule = String(pickPayload_(p, 'dayRule', 'day_rule', 'all')).trim().toLowerCase();
+  var rawDeptId = String(pickPayload_(p, 'departmentId', 'department_id', '')).trim();
+  var departmentId = rawDeptId === 'ALL' ? '' : rawDeptId;
+  var resetToDefault = toBool_(pickPayload_(p, 'resetToDefault', 'reset_to_default', false));
 
-  if (groupType !== 'shift' && groupType !== 'leave' && groupType !== 'duty') {
-    throw createError_('VALIDATION_ERROR', 'หมวดหมู่ต้องเป็น shift, leave หรือ duty เท่านั้น');
-  }
-  if (!name) {
-    throw createError_('VALIDATION_ERROR', 'กรุณากรอกชื่อรายการ');
-  }
-  if (dayRule !== 'workday' && dayRule !== 'holiday' && dayRule !== 'all') {
-    throw createError_('VALIDATION_ERROR', 'เงื่อนไขวัน (dayRule) ต้องเป็น workday, holiday หรือ all');
+  if (resetToDefault && !categoryId) {
+    throw createError_('VALIDATION_ERROR', 'กรุณาระบุรหัสประเภทที่ต้องการคืนค่าเริ่มต้น');
   }
 
   return withScriptLock_(function() {
+    if (departmentId) {
+      var depts = readSheetRows_(SHEET_NAMES.DEPARTMENTS);
+      if (!findDepartmentById_(depts, departmentId)) {
+        throw createError_('NOT_FOUND', 'ไม่พบข้อมูลกลุ่มงานที่เลือก');
+      }
+    }
+
     var cats = readSheetRows_(SHEET_NAMES.CATEGORIES);
     var target = null;
     if (categoryId) {
@@ -643,36 +645,200 @@ function handleAdminCategoriesSave_(token, payload) {
       }
     }
 
+    if (resetToDefault) {
+      if (target && !String(target.DepartmentID || '').trim() && departmentId) {
+        var ovLookupId = String(target.CategoryID) + '__' + departmentId;
+        for (var ri = 0; ri < cats.length; ri++) {
+          if (
+            String(cats[ri].CategoryID) === ovLookupId ||
+            (String(cats[ri].DepartmentID || '').trim() === departmentId &&
+             String(cats[ri].BaseCategoryID || '').trim() === String(target.CategoryID))
+          ) {
+            target = cats[ri];
+            break;
+          }
+        }
+      }
+      if (!target) {
+        throw createError_('NOT_FOUND', 'ไม่พบประเภทรายการที่ต้องการคืนค่าเริ่มต้น');
+      }
+      var targetDept = String(target.DepartmentID || '').trim();
+      var targetBase = String(target.BaseCategoryID || '').trim();
+      if (!targetDept || !targetBase) {
+        throw createError_('VALIDATION_ERROR', 'รายการนี้ไม่ใช่การปรับแต่งเฉพาะกลุ่มงาน จึงไม่สามารถคืนค่าเริ่มต้นได้');
+      }
+      if (departmentId && targetDept !== departmentId) {
+        throw createError_('FORBIDDEN', 'ไม่สามารถคืนค่าเริ่มต้นประเภทรายการของกลุ่มงานอื่นได้');
+      }
+
+      var remaining = [];
+      var baseRow = null;
+      for (var r = 0; r < cats.length; r++) {
+        if (String(cats[r].CategoryID) === String(target.CategoryID)) continue;
+        remaining.push(cats[r]);
+        if (String(cats[r].CategoryID) === targetBase) {
+          baseRow = cats[r];
+        }
+      }
+      replaceSheetRows_(SHEET_NAMES.CATEGORIES, remaining);
+
+      var effResetDept = departmentId || targetDept;
+      appendAuditLog_({
+        actorUserId: actor.UserID,
+        actorName: actor.Nickname || actor.FullName,
+        targetUserId: '',
+        targetName: target.Name,
+        departmentId: effResetDept,
+        actionType: 'type_change',
+        summary: 'คืนค่าเริ่มต้นประเภทรายการ "' + target.Name + '" (' + target.GroupType + ')',
+        meta: {
+          categoryId: target.CategoryID,
+          baseCategoryId: targetBase,
+          departmentId: effResetDept,
+          resetToDefault: true
+        }
+      });
+
+      cacheRemoveChunked_(cacheKey_('cats', []));
+      bumpCalEpoch_();
+
+      remaining.sort(function(a, b) {
+        return toInt_(a.SortOrder, 999) - toInt_(b.SortOrder, 999);
+      });
+
+      return {
+        reset: true,
+        category: baseRow ? categoryRowToDto_(baseRow) : null,
+        categories: remaining.map(categoryRowToDto_),
+        departmentId: effResetDept
+      };
+    }
+
+    if (categoryId && !target) {
+      throw createError_('NOT_FOUND', 'ไม่พบประเภทรายการที่ต้องการแก้ไข');
+    }
+
+    var hasName = typeof p.name !== 'undefined';
+    var hasShortLabel = typeof p.shortLabel !== 'undefined' || typeof p.short_label !== 'undefined';
+    var hasTimeRange = typeof p.timeRange !== 'undefined' || typeof p.time_range !== 'undefined';
+    var hasDayRule = typeof p.dayRule !== 'undefined' || typeof p.day_rule !== 'undefined';
+    var hasCountsHolidays = typeof pickPayload_(p, 'countsHolidays', 'counts_holidays', undefined) !== 'undefined';
+    var hasAllowHalfDay = typeof pickPayload_(p, 'allowHalfDay', 'allow_half_day', undefined) !== 'undefined';
+    var hasConsumesQuota = typeof pickPayload_(p, 'consumesQuota', 'consumes_quota', undefined) !== 'undefined';
+    var hasColorToken = typeof p.colorToken === 'string' && Boolean(p.colorToken.trim());
+    var hasIsActive = typeof p.isActive !== 'undefined';
+    var hasSortOrder = typeof p.sortOrder !== 'undefined';
+
+    var groupType = String(pickPayload_(p, 'groupType', 'group_type', target ? target.GroupType : '')).trim().toLowerCase();
+    var name = hasName ? String(p.name || '').trim() : (target ? String(target.Name || '').trim() : '');
+    var rawShort = hasShortLabel ? String(pickPayload_(p, 'shortLabel', 'short_label', '')).trim() : (target ? String(target.ShortLabel || '').trim() : '');
+    var shortLabel = rawShort || name.slice(0, 12);
+    var timeRange = hasTimeRange ? String(pickPayload_(p, 'timeRange', 'time_range', '')).trim() : (target ? String(target.TimeRange || '').trim() : '');
+    var dayRule = hasDayRule ? String(pickPayload_(p, 'dayRule', 'day_rule', 'all')).trim().toLowerCase() : (target ? String(target.DayRule || 'all').trim().toLowerCase() : 'all');
+
+    if (groupType !== 'shift' && groupType !== 'leave' && groupType !== 'duty') {
+      throw createError_('VALIDATION_ERROR', 'หมวดหมู่ต้องเป็น shift, leave หรือ duty เท่านั้น');
+    }
+    if (!name) {
+      throw createError_('VALIDATION_ERROR', 'กรุณากรอกชื่อรายการ');
+    }
+    if (dayRule !== 'workday' && dayRule !== 'holiday' && dayRule !== 'all') {
+      throw createError_('VALIDATION_ERROR', 'เงื่อนไขวัน (dayRule) ต้องเป็น workday, holiday หรือ all');
+    }
+
+    var savedRow = null;
+    var actionVerb = 'แก้ไขประเภทรายการ ';
+
     if (target) {
-      target.Name = name;
-      target.ShortLabel = shortLabel || name.slice(0, 12);
-      target.TimeRange = timeRange;
-      target.DayRule = dayRule;
-      if (typeof pickPayload_(p, 'countsHolidays', 'counts_holidays', undefined) !== 'undefined') {
-        target.CountsHolidays = toBool_(pickPayload_(p, 'countsHolidays', 'counts_holidays', false));
+      var existingDept = String(target.DepartmentID || '').trim();
+      if (!existingDept && departmentId !== '') {
+        // Editing a global row inside a department context: NEVER mutate the global row!
+        var overrideId = String(target.CategoryID) + '__' + departmentId;
+        var overrideRow = null;
+        for (var oi = 0; oi < cats.length; oi++) {
+          var cr = cats[oi];
+          if (
+            String(cr.CategoryID) === overrideId ||
+            (String(cr.DepartmentID || '').trim() === departmentId &&
+             String(cr.BaseCategoryID || '').trim() === String(target.CategoryID))
+          ) {
+            overrideRow = cr;
+            break;
+          }
+        }
+
+        var seed = overrideRow || target;
+        var effGroup = String(target.GroupType || groupType).trim().toLowerCase();
+        var ovData = {
+          CategoryID: overrideRow ? String(overrideRow.CategoryID) : overrideId,
+          GroupType: String(target.GroupType),
+          Name: hasName ? name : String(seed.Name || ''),
+          ShortLabel: hasShortLabel ? shortLabel : String(seed.ShortLabel || ''),
+          TimeRange: hasTimeRange ? timeRange : String(seed.TimeRange || ''),
+          DayRule: hasDayRule ? dayRule : String(seed.DayRule || 'all'),
+          CountsHolidays: hasCountsHolidays ? toBool_(pickPayload_(p, 'countsHolidays', 'counts_holidays', false)) : toBool_(seed.CountsHolidays),
+          AllowHalfDay: effGroup === 'shift' ? false : (hasAllowHalfDay ? toBool_(pickPayload_(p, 'allowHalfDay', 'allow_half_day', false)) : toBool_(seed.AllowHalfDay)),
+          ConsumesQuota: effGroup === 'duty' ? false : (hasConsumesQuota ? toBool_(pickPayload_(p, 'consumesQuota', 'consumes_quota', false)) : toBool_(seed.ConsumesQuota)),
+          ColorToken: hasColorToken ? p.colorToken.trim() : String(seed.ColorToken || ''),
+          IsActive: hasIsActive ? toBool_(p.isActive) : toBool_(seed.IsActive),
+          SortOrder: hasSortOrder ? toInt_(p.sortOrder, toInt_(seed.SortOrder, 999)) : toInt_(seed.SortOrder, 999),
+          IsSystemDefault: toBool_(target.IsSystemDefault),
+          DepartmentID: departmentId,
+          BaseCategoryID: String(target.CategoryID)
+        };
+
+        if (overrideRow) {
+          for (var ok in ovData) {
+            if (Object.prototype.hasOwnProperty.call(ovData, ok)) {
+              overrideRow[ok] = ovData[ok];
+            }
+          }
+          updateSheetRow_(SHEET_NAMES.CATEGORIES, overrideRow._rowIndex, overrideRow);
+          savedRow = overrideRow;
+        } else {
+          appendSheetRow_(SHEET_NAMES.CATEGORIES, ovData);
+          cats.push(ovData);
+          savedRow = ovData;
+        }
+      } else {
+        if (existingDept && departmentId && existingDept !== departmentId) {
+          throw createError_('FORBIDDEN', 'ไม่สามารถแก้ไขประเภทรายการของกลุ่มงานอื่นได้');
+        }
+        var targetGroup = String(target.GroupType || groupType).trim().toLowerCase();
+        if (hasName) target.Name = name;
+        if (hasShortLabel || hasName) target.ShortLabel = hasShortLabel ? shortLabel : (String(target.ShortLabel || '').trim() || name.slice(0, 12));
+        if (hasTimeRange) target.TimeRange = timeRange;
+        if (hasDayRule) target.DayRule = dayRule;
+        if (hasCountsHolidays) {
+          target.CountsHolidays = toBool_(pickPayload_(p, 'countsHolidays', 'counts_holidays', false));
+        }
+        if (hasAllowHalfDay) {
+          target.AllowHalfDay = targetGroup === 'shift' ? false : toBool_(pickPayload_(p, 'allowHalfDay', 'allow_half_day', false));
+        }
+        if (hasConsumesQuota) {
+          target.ConsumesQuota = targetGroup === 'duty' ? false : toBool_(pickPayload_(p, 'consumesQuota', 'consumes_quota', false));
+        }
+        if (hasColorToken) {
+          target.ColorToken = p.colorToken.trim();
+        }
+        if (hasIsActive) {
+          target.IsActive = toBool_(p.isActive);
+        }
+        if (hasSortOrder) {
+          target.SortOrder = toInt_(p.sortOrder, target.SortOrder);
+        }
+        target.DepartmentID = existingDept;
+        target.BaseCategoryID = String(target.BaseCategoryID || '').trim();
+        updateSheetRow_(SHEET_NAMES.CATEGORIES, target._rowIndex, target);
+        savedRow = target;
       }
-      if (typeof pickPayload_(p, 'allowHalfDay', 'allow_half_day', undefined) !== 'undefined') {
-        target.AllowHalfDay = groupType === 'shift' ? false : toBool_(pickPayload_(p, 'allowHalfDay', 'allow_half_day', false));
-      }
-      if (typeof pickPayload_(p, 'consumesQuota', 'consumes_quota', undefined) !== 'undefined') {
-        target.ConsumesQuota = groupType === 'duty' ? false : toBool_(pickPayload_(p, 'consumesQuota', 'consumes_quota', false));
-      }
-      if (typeof p.colorToken === 'string' && p.colorToken.trim()) {
-        target.ColorToken = p.colorToken.trim();
-      }
-      if (typeof p.isActive !== 'undefined') {
-        target.IsActive = toBool_(p.isActive);
-      }
-      if (typeof p.sortOrder !== 'undefined') {
-        target.SortOrder = toInt_(p.sortOrder, target.SortOrder);
-      }
-      updateSheetRow_(SHEET_NAMES.CATEGORIES, target._rowIndex, target);
     } else {
-      target = {
+      actionVerb = 'เพิ่มประเภทรายการใหม่ ';
+      savedRow = {
         CategoryID: groupType + '_' + randomHex_(4),
         GroupType: groupType,
         Name: name,
-        ShortLabel: shortLabel || name.slice(0, 12),
+        ShortLabel: shortLabel,
         TimeRange: timeRange,
         DayRule: dayRule,
         CountsHolidays: toBool_(pickPayload_(p, 'countsHolidays', 'counts_holidays', false)),
@@ -681,21 +847,31 @@ function handleAdminCategoriesSave_(token, payload) {
         ColorToken: String(p.colorToken || (groupType + '-custom')).trim(),
         IsActive: typeof p.isActive === 'undefined' ? true : toBool_(p.isActive),
         SortOrder: typeof p.sortOrder !== 'undefined' ? toInt_(p.sortOrder, (cats.length + 1) * 10) : (cats.length + 1) * 10,
-        IsSystemDefault: false
+        IsSystemDefault: false,
+        DepartmentID: departmentId,
+        BaseCategoryID: ''
       };
-      appendSheetRow_(SHEET_NAMES.CATEGORIES, target);
-      cats.push(target);
+      appendSheetRow_(SHEET_NAMES.CATEGORIES, savedRow);
+      cats.push(savedRow);
     }
 
+    var effDeptId = departmentId || String(savedRow.DepartmentID || '');
     appendAuditLog_({
       actorUserId: actor.UserID,
       actorName: actor.Nickname || actor.FullName,
       targetUserId: '',
-      targetName: target.Name,
-      departmentId: '',
+      targetName: savedRow.Name,
+      departmentId: effDeptId,
       actionType: 'type_change',
-      summary: (categoryId ? 'แก้ไขประเภทรายการ ' : 'เพิ่มประเภทรายการใหม่ ') + '"' + target.Name + '" (' + target.GroupType + ')',
-      meta: { categoryId: target.CategoryID, groupType: target.GroupType, consumesQuota: toBool_(target.ConsumesQuota), isActive: toBool_(target.IsActive) }
+      summary: actionVerb + '"' + savedRow.Name + '" (' + savedRow.GroupType + ')' + (effDeptId ? ' [กลุ่มงาน ' + effDeptId + ']' : ''),
+      meta: {
+        categoryId: savedRow.CategoryID,
+        baseCategoryId: String(savedRow.BaseCategoryID || ''),
+        departmentId: effDeptId,
+        groupType: savedRow.GroupType,
+        consumesQuota: toBool_(savedRow.ConsumesQuota),
+        isActive: toBool_(savedRow.IsActive)
+      }
     });
 
     cacheRemoveChunked_(cacheKey_('cats', []));
@@ -706,8 +882,9 @@ function handleAdminCategoriesSave_(token, payload) {
     });
 
     return {
-      category: categoryRowToDto_(target),
-      categories: cats.map(categoryRowToDto_)
+      category: categoryRowToDto_(savedRow),
+      categories: cats.map(categoryRowToDto_),
+      departmentId: effDeptId
     };
   }, 15000);
 }

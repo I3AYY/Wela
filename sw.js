@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Service Worker
+ * Wela v1.1.0 — Service Worker
  *
  * Caching strategies:
  * - Network-Only (Bypass): script.google.com & script.googleusercontent.com + non-GET
@@ -8,8 +8,8 @@
  * - Network-First (Fallback to Cache): .html, .css, .js, manifest.json, VERSION.json
  */
 
-const CACHE_NAME = 'wela-v1.0.0';
-const FONT_CACHE = 'wela-fonts-v1';
+const CACHE_NAME = 'wela-v1.1.0';
+const FONT_CACHE = 'wela-fonts-v2';
 
 const STATIC_ASSETS = [
   './',
@@ -42,6 +42,7 @@ const STATIC_ASSETS = [
   './js/modules/notifications.js',
   './js/modules/profile.js',
   './js/modules/admin.js',
+  './js/modules/about.js',
 ];
 
 self.addEventListener('install', (event) => {

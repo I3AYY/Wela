@@ -4,8 +4,8 @@
  * Copy-paste ready for Google Apps Script Web Editor (V8 runtime, no clasp required).
  */
 
-var APP_VERSION = '1.0.0';
-var SCHEMA_VERSION = 1;
+var APP_VERSION = '1.1.0';
+var SCHEMA_VERSION = 2;
 var MIN_CALENDAR_DATE = '2027-01-01';
 var WELA_TIMEZONE = 'Asia/Bangkok';
 var LEAVE_POOL_SCOPE = 'LEAVE_POOL';
@@ -13,7 +13,7 @@ var SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
 var STAFF_BACKDATE_DAYS = 30;
 var MAX_AVATAR_CHARS = 25000;
 var CACHE_CHUNK_SIZE = 85000;
-var CACHE_KEY_VERSION = 'v1';
+var CACHE_KEY_VERSION = 'v2';
 var THAI_HOLIDAY_CALENDAR_ID = 'th.th#holiday@group.v.calendar.google.com';
 
 var PROP_KEYS = {
@@ -90,7 +90,9 @@ var SHEET_HEADERS = {
     'ColorToken',
     'IsActive',
     'SortOrder',
-    'IsSystemDefault'
+    'IsSystemDefault',
+    'DepartmentID',
+    'BaseCategoryID'
   ],
   Quotas: [
     'QuotaID',
@@ -172,7 +174,7 @@ var SHEET_TEXT_COLUMNS = {
   Users: ['UserID', 'Username', 'PasswordHash', 'PasswordSalt', 'DepartmentID'],
   Avatars: ['UserID', 'DataURL'],
   Departments: ['DepartmentID', 'Code'],
-  Categories: ['CategoryID', 'TimeRange'],
+  Categories: ['CategoryID', 'TimeRange', 'DepartmentID', 'BaseCategoryID'],
   Quotas: ['QuotaID', 'DepartmentID', 'ScopeKey', 'SpecificDate'],
   Bookings: ['BookingID', 'BookingGroupID', 'DepartmentID', 'UserID', 'CategoryID', 'Date', 'QuotaScopeKey', 'QueueTimestamp'],
   Holidays: ['HolidayID', 'Date'],
@@ -196,7 +198,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'shift-morning',
     IsActive: true,
     SortOrder: 10,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'shift_afternoon',
@@ -211,7 +215,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'shift-afternoon',
     IsActive: true,
     SortOrder: 20,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'shift_holiday_full',
@@ -226,7 +232,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'shift-holiday',
     IsActive: true,
     SortOrder: 30,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
 
   // Thai Civil Service Leave Types (11)
@@ -243,7 +251,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-sick',
     IsActive: true,
     SortOrder: 110,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_personal',
@@ -258,7 +268,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-personal',
     IsActive: true,
     SortOrder: 120,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_annual',
@@ -273,7 +285,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-annual',
     IsActive: true,
     SortOrder: 130,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_paternity',
@@ -288,7 +302,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-paternity',
     IsActive: true,
     SortOrder: 140,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_maternity',
@@ -303,7 +319,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-maternity',
     IsActive: true,
     SortOrder: 150,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_ordain_hajj',
@@ -318,7 +336,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-ordain',
     IsActive: true,
     SortOrder: 160,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_military',
@@ -333,7 +353,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-military',
     IsActive: true,
     SortOrder: 170,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_study',
@@ -348,7 +370,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-study',
     IsActive: true,
     SortOrder: 180,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_intl_org',
@@ -363,7 +387,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-intl',
     IsActive: true,
     SortOrder: 190,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_spouse',
@@ -378,7 +404,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-spouse',
     IsActive: true,
     SortOrder: 200,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'leave_rehab',
@@ -393,7 +421,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'leave-rehab',
     IsActive: true,
     SortOrder: 210,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
 
   // Official Duties (3)
@@ -410,7 +440,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'duty-official',
     IsActive: true,
     SortOrder: 310,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'duty_meeting',
@@ -425,7 +457,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'duty-meeting',
     IsActive: true,
     SortOrder: 320,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   },
   {
     CategoryID: 'duty_training',
@@ -440,7 +474,9 @@ var DEFAULT_CATEGORIES = [
     ColorToken: 'duty-training',
     IsActive: true,
     SortOrder: 330,
-    IsSystemDefault: true
+    IsSystemDefault: true,
+    DepartmentID: '',
+    BaseCategoryID: ''
   }
 ];
 
@@ -515,9 +551,11 @@ if (typeof module !== 'undefined' && module.exports) {
     STAFF_BACKDATE_DAYS: STAFF_BACKDATE_DAYS,
     MAX_AVATAR_CHARS: MAX_AVATAR_CHARS,
     CACHE_CHUNK_SIZE: CACHE_CHUNK_SIZE,
+    CACHE_KEY_VERSION: CACHE_KEY_VERSION,
     PROP_KEYS: PROP_KEYS,
     SHEET_NAMES: SHEET_NAMES,
     SHEET_HEADERS: SHEET_HEADERS,
+    SHEET_TEXT_COLUMNS: SHEET_TEXT_COLUMNS,
     DEFAULT_CATEGORIES: DEFAULT_CATEGORIES,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     normalizeScopeKey_: normalizeScopeKey_

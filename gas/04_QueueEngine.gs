@@ -129,7 +129,7 @@ function qeNormalizeHolidayMap_(holidayInput) {
  * Returns the quota scope key for a category:
  * - duty or ConsumesQuota === false -> '' (unlimited / always confirmed)
  * - leave + ConsumesQuota === true -> 'LEAVE_POOL'
- * - shift + ConsumesQuota === true -> CategoryID
+ * - shift + ConsumesQuota === true -> BaseCategoryID || CategoryID
  */
 function getQuotaScopeKey_(category) {
   if (!category) return '';
@@ -137,7 +137,11 @@ function getQuotaScopeKey_(category) {
   var consumes = qeBool_(qeField_(category, 'ConsumesQuota', 'consumesQuota', false));
   if (groupType === 'duty' || !consumes) return '';
   if (groupType === 'leave') return QE_LEAVE_POOL;
-  if (groupType === 'shift') return String(qeField_(category, 'CategoryID', 'categoryId', ''));
+  if (groupType === 'shift') {
+    var baseId = String(qeField_(category, 'BaseCategoryID', 'baseCategoryId', '')).trim();
+    if (baseId) return baseId;
+    return String(qeField_(category, 'CategoryID', 'categoryId', '')).trim();
+  }
   return '';
 }
 
@@ -347,6 +351,7 @@ function evaluateConflicts_(existingBookings, userId, date, category, period, ex
   var exId = excludeBookingId ? String(excludeBookingId) : '';
   var groupType = String(qeField_(category, 'GroupType', 'groupType', '')).toLowerCase();
   var catId = String(qeField_(category, 'CategoryID', 'categoryId', ''));
+  var catScope = String(qeField_(category, 'BaseCategoryID', 'baseCategoryId', '') || catId).trim();
 
   var hardErrors = [];
   var softWarnings = [];
@@ -369,7 +374,8 @@ function evaluateConflicts_(existingBookings, userId, date, category, period, ex
 
     if (groupType === 'shift') {
       if (bGroup === 'shift') {
-        if (bCatId === catId) {
+        var isSameShift = bCatId === catId || (catScope && (bCatId === catScope || bCatId.indexOf(catScope + '__') === 0));
+        if (isSameShift) {
           hardErrors.push({
             code: 'DUPLICATE_SHIFT',
             date: d,

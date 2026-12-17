@@ -1,7 +1,42 @@
 # Changelog — Wela (เวร + ลา = เวลา)
 
 All notable changes to this project will be documented in this file.  
-เอกสารนี้บันทึกการเปลี่ยนแปลงสำคัญของระบบ **Wela** ตามมาตรฐาน [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) และใช้เลขเวอร์ชันแบบ [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`)
+เอกสารนี้บันทึกการเปลี่ยนแปลงสำคัญของระบบ **Wela** ตามมาตรฐาน [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) และใช้เลขเวอร์ชันแบบ [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`)  
+`developed by P. PURICUMPEE (17-DECEMBER-2026)`
+
+---
+
+## [1.1.0] - 2026-12-17
+
+### Added / เพิ่มใหม่
+- **Dedicated About App, Live Uptime & 4-Step Guide (`js/modules/about.js`):** เพิ่มหน้า **"เกี่ยวกับแอป & คู่มือ"** (เข้าจาก Sidebar, ปุ่มบน Topbar `#topbar-about-btn`, และ `#sidebar-credit-footer` ด้านล่าง Sidebar) แสดงเวอร์ชัน `v1.1.0`, วันเปิดให้บริการ `17 ธันวาคม 2569 (17-DECEMBER-2026)`, ตัวนับระยะเวลาให้บริการจริงแบบ Calendar Arithmetic (`computeServiceDuration`), คู่มือใช้งาน 4 ขั้นตอน, ปุ่มเล่นแอนิเมชันเปิดแอปซ้ำ (`replayIntroAnimation`), และเครดิตผู้พัฒนา `developed by P. PURICUMPEE (17-DECEMBER-2026)`
+- **Collapsible Mini-Rail Sidebar & 2-Line Org Header (`js/app.js`, `css/layout.css`):** ปุ่มย่อ/ขยายแถบเมนูด้านซ้าย (`#sidebar-collapse-btn`) เป็น Mini Rail (`4.65rem`) พร้อมจำค่าใน `localStorage` (`wela_sidebar_collapsed`), แสดงชื่อหน่วยงาน 2 บรรทัดชัดเจน, และ Glass Tooltip (`[data-tooltip]`) เมื่อชี้เมาส์
+- **Per-Department Categories & Overrides (`Schema v2`):**
+  - เพิ่มคอลัมน์ `DepartmentID` และ `BaseCategoryID` ที่ท้ายแท็บ `Categories` (คอลัมน์ที่ 14–15) พร้อมฟังก์ชัน `ensureSheetHeadersSynced_()` ใน `gas/02_Utils_Cache.gs` สำหรับอัปเกรด Google Sheet เดิมจาก v1.0.0 โดยอัตโนมัติไม่สูญหายข้อมูล
+  - รองรับการเปิด/ปิด แก้ไข หรือเพิ่มประเภทเวร–ลา–ไปราชการแยกตามกลุ่มงานแบบ Non-Mutating Override (`<BaseCategoryID>__<DepartmentID>`), ปุ่มคืนค่าเริ่มต้น (`resetToDefault`), และ `effectiveCategoryScopeKey`
+  - **Department-Scoped Quota Gate:** `quota.get` / `quota.save` คำนวณเฉพาะประเภทเวรที่เปิดใช้งานจริงในกลุ่มงานนั้น (เวรที่ปิดเฉพาะกลุ่มงานไม่บล็อก Quota Gate) พร้อมป้องกันการจองรายการเฉพาะของกลุ่มงานอื่น
+  - **Demo Showcase:** ใน Demo Mode กลุ่มงาน `ANATPATH` ปิด `เจาะเลือดเช้า` เฉพาะกลุ่มงานและเพิ่ม `เวรเตรียมชิ้นเนื้อด่วน` (`shift_anat_gross`)
+- **Luminous Pastel Prism Design System & 3 Selectable Palettes (`css/tokens.css`, `js/config.js`, `js/state.js`):**
+  - เพิ่มตัวสลับชุดสีพาสเทล 3 ชุด (`prism` Pastel Prism, `sakura` Sakura Lavender, `mint` Mint Sky) รองรับทั้ง Light & Dark Mode
+  - จับคู่ฟอนต์ใหม่ 4 ตระกูล (`Mitr` Display + `IBM Plex Sans Thai` 4-Tier Safe Body + `JetBrains Mono` + `Silkscreen` สำหรับป้ายเวอร์ชัน ASCII)
+  - เพิ่ม Global Ambient Pastel Orbs (`#wela-ambient-bg`), Directional Rim Glow (`.rim-glow`), Pixel Art SVGs (`< 1 KB`), โลโก้ใหม่ (`WELA_LOGO_SVG` / `WELA_LOGO_ANIMATED_SVG`), และไฟล์ PWA Icons ใหม่ (`favicon.svg`, `icon-192.png`, `icon-512.png`, `maskable-icon-512.png`, `apple-touch-icon.png`)
+- **High-Res QR PNG Download (`js/utils.js`, `js/modules/admin.js`):** เพิ่มปุ่ม **"ดาวน์โหลด QR (.png)"** (`qrSvgToPngBlob`) ขนาด 640×640px สำหรับพิมพ์แปะบอร์ดหรือส่งต่อได้ทันที
+- **Enhanced W-Clock Intro Choreography & Canvas 2D Burst (`js/ui.js`, `css/base.css`):** แอนิเมชันวาดตัว W, หมุนหน้าปัด, เข็มบัวกวาด 360°, Blur-to-Focus + `clip-path` Curtain Reveal, เอฟเฟกต์ Canvas 2D Burst (`triggerContextBurst`), และเล่นซ้ำได้จากหน้า About หรือดับเบิลคลิกโลโก้
+- **Top Progress Bar & SweetAlert-Style Glass Modals (`js/ui.js`, `js/api.js`, `index.html`):** เพิ่มแถบโหลดด้านบน `#wela-top-progress` (`topProgress`) และ Glass Loading/Result `<dialog id="wela-alert-dialog">` (`.wela-swal` + `withLoadingModal` + `showResultAlert`, Zero `window.alert`/`confirm`)
+- **Versioned Release Layout (`Wela/v1.0.0/` & `Wela/v1.1.0/`):** แยกโฟลเดอร์ `Wela/v1.0.0/` เป็นฐานอ้างอิงที่ไม่ถูกแก้ไข และ `Wela/v1.1.0/` เป็นเวอร์ชันล่าสุด พร้อมคู่มืออัปเกรด `RELEASE_NOTES.md`
+
+### Changed / ปรับปรุง
+- **Neutral Healthcare/Lab Organization & Department Rebranding (`js/mockApi.js`, `js/modules/*`):** ปรับข้อมูล Demo เป็น `โรงพยาบาลตัวอย่าง (Demo Hospital)` กับ 2 กลุ่มงานมาตรฐาน `กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์ (CLINPATH)` และ `กลุ่มงานพยาธิวิทยากายวิภาค (ANATPATH)` พร้อมข้อความ placeholder ที่ใช้ได้กับทุกหน่วยงาน
+- **Minimum Password Length (8 → 4 Characters):** ลดความยาวรหัสผ่านขั้นต่ำเป็น **4 ตัวอักษร** ทั้งใน `gas/03_Auth_Security.gs` (`validatePasswordStrength_`), `js/mockApi.js`, และฟอร์มหน้าเว็บ (`auth.js`, `profile.js`)
+- **Department-Resolved Categories Sync (`gas/07_Handlers_Core.gs`, `js/app.js`, `js/mockApi.js`):** `auth.me` และ `calendar.getMonth` ส่งทั้งรายการเฉพาะกลุ่มงาน (`departmentCategories` / `categories`) และรายการทั้งหมด (`allCategories`) เพื่อให้ฟอร์ม/ตัวกรองใช้รายการของกลุ่มงานนั้นขณะที่ประวัติเก่ายังแสดงชื่อได้ครบถ้วน
+- **Schema & Cache Version Bump:** ปรับ `APP_VERSION = '1.1.0'`, `SCHEMA_VERSION = 2`, `CACHE_KEY_VERSION = 'v2'`, `CACHE_NAME = 'wela-v1.1.0'`, `FONT_CACHE = 'wela-fonts-v2'`, และเพิ่มการอัปเกรด `localStorage` ของ Demo Mode อัตโนมัติ (`needsDemoUpgrade`)
+- **Snappier Loading & Dashboard Polish:** ลด Anti-Flicker Skeleton Delay จาก `150ms` เหลือ `80ms`, แสดงสถานะโหลดทันทีเมื่อเปลี่ยนเดือน/กลุ่มงาน และปรับกราฟ/KPI Dashboard ให้เข้ากับชุดสีพาสเทล
+- **Expanded Automated QA (`tests/`):** เพิ่ม ISO/IEC 18004 QR Decoder + Reed-Solomon Syndrome=0 Test (V3/V9/V12/UTF-8) และ `computeServiceDuration` / `resolveCategoriesForDepartment` tests ใน `tests/utils.test.js`, อัปเดตทดสอบ 4-char password และ Per-Department Categories ใน `tests/rbac.test.js`, และขยายตัวตรวจ `SCHEMA_VERSION = 2`, `RELEASE_NOTES.md`, และ `js/modules/about.js` ใน `tests/verifySyntaxAndContract.js`
+
+### Fixed / แก้ไขบั๊ก
+- **Scannable ISO/IEC 18004 QR Code Fix (`js/utils.js`):** แก้ไขบั๊กตัวสร้าง QR Code ที่เดิมข้าม Alignment Patterns บนแถว/คอลัมน์ 6 (Version 7+) และแก้พิกัด Format Strip ด้านล่างซ้ายให้ตรง ISO Figure 25 พร้อมเพิ่ม 8-Mask Penalty Scoring (N1–N4) รองรับ Version 1–20 Byte Mode EC Level L
+- **Topbar Refresh Button Spin Fix (`js/app.js`, `css/components.css`):** แก้ไขปุ่ม `#topbar-refresh-btn` ให้หมุน `.btn--spinning .wela-ico` ขั้นต่ำ `550ms` ระหว่างล้าง SWR Cache และโหลดข้อมูลใหม่
+- **Modal Close / Exit Animation Layout Fix (`css/components.css`):** ย้าย `flex-direction: column;` ไปที่ base selector `dialog.wela-modal` เพื่อแก้ปัญหาข้อความใน Modal ถูกบีบแนวตั้งระหว่างแอนิเมชันปิด (เมื่อกดยกเลิก)
 
 ---
 
@@ -54,4 +89,5 @@ All notable changes to this project will be documented in this file.
 - จัดทำคู่มือติดตั้งภาษาไทยทีละขั้นตอน (`DEPLOY_GUIDE.md`), เอกสารภาพรวม (`README.md`), สเปกระบบฉบับสมบูรณ์ (`SPEC.md`), และไฟล์เมทาดาทาเวอร์ชัน (`VERSION.json`)
 - จัดทำชุดทดสอบอัตโนมัติในโฟลเดอร์ `tests/` ครอบคลุม Syntax/Contract/Hygiene/SemVer Verification, Queue Engine, Holiday Classifier, RBAC และ Utility Functions
 
+[1.1.0]: https://semver.org/
 [1.0.0]: https://semver.org/

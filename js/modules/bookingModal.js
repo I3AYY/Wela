@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Booking Create / Edit / Preview / Detail / Cancel Native <dialog> Modals
+ * Wela v1.1.0 — Booking Create / Edit / Preview / Detail / Cancel Native <dialog> Modals
  *
  * - Supports Shift, Leave, and Official Duty booking
  * - Date range (`startDate..endDate`) + Half-day period (`full`/`am`/`pm`)
@@ -18,10 +18,12 @@ import {
   formatThaiDateTime,
   getPeriodLabel,
   renderAvatarHtml,
+  resolveCategoriesForDepartment,
 } from '../utils.js';
 import {
   openModal,
   confirmDialog,
+  withLoadingModal,
   showToast,
   renderMorphButtonHtml,
   runWithMorphButton,
@@ -40,7 +42,23 @@ export function openBookingModal({
   const user = st.user;
   const isEdit = Boolean(editBooking);
   const canProxy = !isEdit && (user?.role === 'admin' || user?.role === 'head');
-  const activeCats = (categories || st.categories || []).filter((c) => c.isActive !== false);
+  const activeDeptId = isEdit
+    ? (editBooking.departmentId || st.activeDepartmentId || user?.departmentId || '')
+    : (st.activeDepartmentId || user?.departmentId || '');
+  const resolvedCats = (categories && categories.length)
+    ? categories
+    : resolveCategoriesForDepartment(st.allCategories?.length ? st.allCategories : (st.categories || []), activeDeptId);
+  const activeCats = resolvedCats.filter((c) => c.isActive !== false);
+  const allCatsLookup = [...(st.allCategories || []), ...(st.categories || []), ...resolvedCats];
+  const editFallbackCat = isEdit ? allCatsLookup.find((c) => c.categoryId === editBooking?.categoryId) : null;
+
+  const getCatsForTarget = (targetUserId) => {
+    if (!targetUserId || !st.allCategories?.length) return activeCats;
+    const member = members.find((m) => m.userId === targetUserId);
+    const deptId = member?.departmentId || activeDeptId;
+    if (!deptId || deptId === activeDeptId) return activeCats;
+    return resolveCategoriesForDepartment(st.allCategories, deptId).filter((c) => c.isActive !== false);
+  };
 
   const defaultGroup = isEdit
     ? editBooking.groupType
@@ -51,7 +69,13 @@ export function openBookingModal({
   let lastPreview = null;
   let previewSeq = 0;
 
-  const groupCats = (grp) => activeCats.filter((c) => c.groupType === grp);
+  const groupCats = (grp, targetUserId = '') => {
+    const base = getCatsForTarget(targetUserId).filter((c) => c.groupType === grp);
+    if (isEdit && editFallbackCat && editFallbackCat.groupType === grp && !base.some((c) => c.categoryId === editFallbackCat.categoryId)) {
+      return [...base, editFallbackCat];
+    }
+    return base;
+  };
 
   const bodyHtml = `
     <form id="booking-form" class="stack">
@@ -193,7 +217,14 @@ export function openBookingModal({
       const editQueueNote = dlg.querySelector('#bk-edit-queue-note');
 
       const populateCategories = (keepCatId = '') => {
-        const list = groupCats(selectedGroup);
+        const list = groupCats(selectedGroup, targetEl ? targetEl.value : '');
+        if (!list.length) {
+          catSelect.innerHTML = `<option value="">— ไม่มีประเภทที่เปิดใช้งานในหมวดนี้ —</option>`;
+          catHint.textContent = 'กลุ่มงานนี้ปิดใช้งานประเภทในหมวดนี้ทั้งหมด กรุณาเลือกหมวดอื่นหรือติดต่อ Admin';
+          periodWrap.classList.add('hidden');
+          submitBtn.disabled = true;
+          return;
+        }
         catSelect.innerHTML = list.map((c) => `
           <option value="${escapeHtml(c.categoryId)}" ${c.categoryId === keepCatId ? 'selected' : ''}>
             ${escapeHtml(c.name)}${c.timeRange ? ` (${escapeHtml(c.timeRange)})` : ''}
@@ -203,7 +234,9 @@ export function openBookingModal({
       };
 
       const updateCategoryMeta = () => {
-        const cat = activeCats.find((c) => c.categoryId === catSelect.value);
+        const currentCats = getCatsForTarget(targetEl ? targetEl.value : '');
+        const cat = currentCats.find((c) => c.categoryId === catSelect.value)
+          || (editFallbackCat?.categoryId === catSelect.value ? editFallbackCat : null);
         if (!cat) return;
         const notes = [];
         if (cat.groupType === 'shift') {
@@ -250,6 +283,12 @@ export function openBookingModal({
           endEl.value = startEl.value;
         }
         updateCategoryMeta();
+
+        if (!catSelect.value) {
+          previewContent.innerHTML = `<span class="text-muted" style="font-size:var(--text-xs);">กรุณาเลือกประเภทรายการก่อน</span>`;
+          submitBtn.disabled = true;
+          return;
+        }
 
         previewContent.innerHTML = `<span class="text-muted" style="font-size:var(--text-xs);">กำลังคำนวณวันทำงานและสถานะคิว...</span>`;
 
@@ -351,7 +390,10 @@ export function openBookingModal({
       });
       endEl?.addEventListener('change', () => { updateCategoryMeta(); schedulePreview(); });
       periodEl.addEventListener('change', schedulePreview);
-      targetEl?.addEventListener('change', schedulePreview);
+      targetEl?.addEventListener('change', () => {
+        populateCategories(catSelect.value);
+        schedulePreview();
+      });
 
       // Initialize selects
       populateCategories(isEdit ? editBooking.categoryId : '');
@@ -548,20 +590,30 @@ export function openBookingDetailModal({
         if (!ok) return;
 
         try {
-          const res = await apiCall('bookings.cancel', {
-            bookingId: booking.bookingId,
-            cancelGroup,
-          });
-          clearSwrCache('cal_');
-          const promoCount = res.promotedBookings?.length || 0;
-          showToast(
-            promoCount > 0
-              ? `ยกเลิกรายการแล้ว และเลื่อนคิวสำรองขึ้นเป็นคิวหลักอัตโนมัติ ${promoCount} รายการ`
-              : 'ยกเลิกรายการเรียบร้อยแล้ว',
-            { tone: 'ok', durationMs: 5000 }
+          await withLoadingModal(
+            {
+              title: 'กำลังยกเลิกรายการ...',
+              subtitle: 'ระบบกำลังปรับปรุงปฏิทินและตรวจสอบคิวสำรองอัตโนมัติ',
+              successTitle: 'ยกเลิกรายการสำเร็จ',
+              errorTitle: 'ไม่สามารถยกเลิกรายการได้',
+            },
+            async () => {
+              const res = await apiCall('bookings.cancel', {
+                bookingId: booking.bookingId,
+                cancelGroup,
+              });
+              clearSwrCache('cal_');
+              const promoCount = res.promotedBookings?.length || 0;
+              showToast(
+                promoCount > 0
+                  ? `ยกเลิกรายการแล้ว และเลื่อนคิวสำรองขึ้นเป็นคิวหลักอัตโนมัติ ${promoCount} รายการ`
+                  : 'ยกเลิกรายการเรียบร้อยแล้ว',
+                { tone: 'ok', durationMs: 5000 }
+              );
+              close();
+              await onCancelled?.();
+            }
           );
-          close();
-          await onCancelled?.();
         } catch (err) {
           showToast(err.message || 'ไม่สามารถยกเลิกรายการได้', { tone: 'danger' });
         }

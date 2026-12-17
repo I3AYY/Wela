@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Runtime Configuration & Connection Resolver
+ * Wela v1.1.0 — Runtime Configuration & Connection Resolver
  *
  * Resolution priority for GAS API URL:
  *   1. Magic Link query param `?api=<url>` -> validated, saved to localStorage, stripped via history.replaceState
@@ -15,6 +15,9 @@ import {
   MIN_CALENDAR_YEAR,
   MIN_CALENDAR_BE_YEAR,
   CACHE_NAME,
+  LAUNCH_DATE_ISO,
+  LAUNCH_DATE_LABEL,
+  DEVELOPER_CREDIT,
 } from './version.js';
 
 export {
@@ -24,7 +27,16 @@ export {
   MIN_CALENDAR_YEAR,
   MIN_CALENDAR_BE_YEAR,
   CACHE_NAME,
+  LAUNCH_DATE_ISO,
+  LAUNCH_DATE_LABEL,
+  DEVELOPER_CREDIT,
 };
+
+export const PALETTE_PRESETS = Object.freeze([
+  { id: 'prism', name: 'Pastel Prism', swatch: '#27B8A6', accent2: '#FF8A65' },
+  { id: 'sakura', name: 'Sakura Lavender', swatch: '#E26D9A', accent2: '#9E7BF5' },
+  { id: 'mint', name: 'Mint Sky', swatch: '#28B78D', accent2: '#5B9DF9' },
+]);
 
 export const STORAGE_KEYS = Object.freeze({
   API_URL: 'wela_api_url',
@@ -32,9 +44,11 @@ export const STORAGE_KEYS = Object.freeze({
   DEMO_DB: 'wela_demo_db_v1',
   TOKEN: 'wela_auth_token',
   THEME: 'wela_theme',
+  PALETTE: 'wela_palette',
+  SIDEBAR_COLLAPSED: 'wela_sidebar_collapsed',
   SWR_PREFIX: 'wela_swr_v1_',
   AVATAR_PREFIX: 'wela_avatar_v1_',
-  INTRO_SEEN: 'wela_intro_seen_v1',
+  INTRO_SEEN: 'wela_intro_seen_v1_1',
   MOBILE_VIEW: 'wela_mobile_cal_view',
 });
 
@@ -100,7 +114,7 @@ export function resolveConnection() {
   }
 
   if (demoEnabled) {
-    return { mode: 'demo', apiUrl: '', orgName: 'โหมดทดลองใช้งาน (Demo Lab)', source: 'demo' };
+    return { mode: 'demo', apiUrl: '', orgName: 'โรงพยาบาลตัวอย่าง (Demo Hospital)', source: 'demo' };
   }
 
   if (savedUrl && isValidGasUrl(savedUrl)) {

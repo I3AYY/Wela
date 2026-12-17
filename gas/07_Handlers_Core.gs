@@ -115,6 +115,7 @@ function buildSessionContext_(userRow, token) {
   for (var j = 0; j < cats.length; j++) {
     catDtos.push(categoryRowToDto_(cats[j]));
   }
+  var deptCatDtos = resolveCategoriesForDepartment_(cats, userRow.DepartmentID).map(categoryRowToDto_);
 
   return {
     token: token,
@@ -126,6 +127,7 @@ function buildSessionContext_(userRow, token) {
     departments: visibleDepts,
     activeDepartmentId: String(userRow.DepartmentID || ''),
     categories: catDtos,
+    departmentCategories: deptCatDtos,
     unreadNotifications: countUnreadNotifications_(userRow.UserID),
     avatarDataUrl: toBool_(userRow.HasAvatar) ? getUserAvatarDataUrl_(userRow.UserID) : ''
   };
@@ -137,6 +139,36 @@ function indexCategoriesById_(catRows) {
     map[String(catRows[i].CategoryID)] = catRows[i];
   }
   return map;
+}
+
+function resolveBookingCategoryForDept_(cats, categoryId, targetDeptId, allowResetFallback) {
+  var catsById = indexCategoriesById_(cats);
+  var reqId = String(categoryId || '').trim();
+  var cat = catsById[reqId];
+  if (!cat && allowResetFallback && reqId.indexOf('__') !== -1) {
+    cat = catsById[reqId.split('__')[0]];
+  }
+  if (!cat || !toBool_(cat.IsActive)) {
+    throw createError_('NOT_FOUND', 'ไม่พบประเภทเวรหรือการลาที่เลือก หรือรายการถูกปิดใช้งาน');
+  }
+  var catDept = String(cat.DepartmentID || '').trim();
+  var deptId = String(targetDeptId || '').trim();
+  if (catDept && catDept !== 'ALL' && catDept !== deptId) {
+    throw createError_('FORBIDDEN', 'ประเภทเวรหรือการลาที่เลือกไม่สามารถใช้กับกลุ่มงานนี้ได้');
+  }
+  if ((!catDept || catDept === 'ALL') && deptId) {
+    var baseCatId = String(cat.CategoryID);
+    for (var i = 0; i < cats.length; i++) {
+      var ov = cats[i];
+      if (String(ov.DepartmentID || '').trim() === deptId && String(ov.BaseCategoryID || '').trim() === baseCatId) {
+        if (!toBool_(ov.IsActive)) {
+          throw createError_('NOT_FOUND', 'ประเภทเวรหรือการลานี้ถูกปิดใช้งานสำหรับกลุ่มงานนี้แล้ว');
+        }
+        break;
+      }
+    }
+  }
+  return cat;
 }
 
 function indexUsersById_(userRows) {
@@ -161,8 +193,9 @@ function recordPromotionsLocked_(promotedBookings, usersById, catsById, actorNam
   for (var i = 0; i < promotedBookings.length; i++) {
     var b = promotedBookings[i];
     var owner = usersById[String(b.UserID)];
-    var cat = catsById[String(b.CategoryID)];
-    var catName = cat ? String(cat.Name) : String(b.CategoryID);
+    var bCatId = String(b.CategoryID);
+    var cat = catsById[bCatId] || (bCatId.indexOf('__') !== -1 ? catsById[bCatId.split('__')[0]] : null);
+    var catName = cat ? String(cat.Name) : bCatId;
     var thaiDate = formatThaiDateLabel_(b.Date);
 
     notifItems.push({
@@ -994,10 +1027,11 @@ function handleCalendarGetMonth_(token, payload) {
   // Compute daily summary (headcount, holidays, effective quotas) for every day in the month
   var daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   var holidayMap = qeNormalizeHolidayMap_(monthHolidaysRaw);
+  var deptCats = resolveCategoriesForDepartment_(cats, deptId);
   var activeShifts = [];
-  for (var c = 0; c < cats.length; c++) {
-    if (String(cats[c].GroupType) === 'shift' && toBool_(cats[c].IsActive)) {
-      activeShifts.push(cats[c]);
+  for (var c = 0; c < deptCats.length; c++) {
+    if (String(deptCats[c].GroupType) === 'shift' && toBool_(deptCats[c].IsActive)) {
+      activeShifts.push(deptCats[c]);
     }
   }
 
@@ -1012,8 +1046,10 @@ function handleCalendarGetMonth_(token, payload) {
     var leaveQuota = resolveEffectiveLimit_(deptQuotasRaw, deptId, dIso, LEAVE_POOL_SCOPE);
     var shiftQuotas = {};
     for (var s = 0; s < activeShifts.length; s++) {
-      var sCatId = String(activeShifts[s].CategoryID);
-      shiftQuotas[sCatId] = resolveEffectiveLimit_(deptQuotasRaw, deptId, dIso, sCatId);
+      var sScopeKey = effectiveCategoryScopeKey_(activeShifts[s]);
+      if (sScopeKey) {
+        shiftQuotas[sScopeKey] = resolveEffectiveLimit_(deptQuotasRaw, deptId, dIso, sScopeKey);
+      }
     }
 
     var dayHolidays = [];
@@ -1044,7 +1080,8 @@ function handleCalendarGetMonth_(token, payload) {
     quotaConfigured: toBool_(dept.QuotaConfigured),
     totalHeadcount: totalHeadcount,
     members: deptMembersDto,
-    categories: cats.map(categoryRowToDto_),
+    categories: deptCats.map(categoryRowToDto_),
+    allCategories: cats.map(categoryRowToDto_),
     holidays: monthHolidaysDto,
     quotas: deptQuotasDto,
     bookings: monthBookingsDto,
@@ -1077,10 +1114,7 @@ function handleBookingsPreview_(token, payload) {
   }
 
   var cats = getAllCategoriesCached_(false);
-  var cat = indexCategoriesById_(cats)[categoryId];
-  if (!cat || !toBool_(cat.IsActive)) {
-    throw createError_('NOT_FOUND', 'ไม่พบประเภทเวรหรือการลาที่เลือก');
-  }
+  var cat = resolveBookingCategoryForDept_(cats, categoryId, targetUser.DepartmentID, false);
 
   var depts = getAllDepartmentsCached_(false);
   var dept = findDepartmentById_(depts, targetUser.DepartmentID);
@@ -1141,10 +1175,7 @@ function handleBookingsCreate_(token, payload) {
     }
 
     var cats = readSheetRows_(SHEET_NAMES.CATEGORIES);
-    var cat = indexCategoriesById_(cats)[categoryId];
-    if (!cat || !toBool_(cat.IsActive)) {
-      throw createError_('NOT_FOUND', 'ไม่พบประเภทเวรหรือการลาที่เลือก หรือรายการถูกปิดใช้งาน');
-    }
+    var cat = resolveBookingCategoryForDept_(cats, categoryId, targetUser.DepartmentID, false);
 
     var depts = readSheetRows_(SHEET_NAMES.DEPARTMENTS);
     var dept = findDepartmentById_(depts, targetUser.DepartmentID);
@@ -1193,7 +1224,9 @@ function handleBookingsCreate_(token, payload) {
     var baseNowMs = Date.now();
     var createdAtIso = new Date(baseNowMs).toISOString();
     var groupType = String(cat.GroupType);
-    var scopeKey = getQuotaScopeKey_(cat);
+    var scopeKey = (groupType === 'duty' || !toBool_(cat.ConsumesQuota))
+      ? ''
+      : (groupType === 'leave' ? LEAVE_POOL_SCOPE : effectiveCategoryScopeKey_(cat));
     var statWeight = computeStatWeight_(groupType, period);
 
     var newRows = [];
@@ -1326,9 +1359,9 @@ function handleBookingsUpdate_(token, payload) {
     var cats = readSheetRows_(SHEET_NAMES.CATEGORIES);
     var catsById = indexCategoriesById_(cats);
     var nextCatId = updates.categoryId || existing.CategoryID;
-    var nextCat = catsById[nextCatId];
-    if (!nextCat || !toBool_(nextCat.IsActive)) {
-      throw createError_('NOT_FOUND', 'ไม่พบประเภทเวรหรือการลาที่เลือก');
+    var nextCat = resolveBookingCategoryForDept_(cats, nextCatId, targetUser.DepartmentID, !updates.categoryId);
+    if (!updates.categoryId && String(nextCat.CategoryID) !== String(nextCatId)) {
+      updates.categoryId = String(nextCat.CategoryID);
     }
 
     var depts = readSheetRows_(SHEET_NAMES.DEPARTMENTS);
@@ -1495,7 +1528,8 @@ function handleBookingsCancel_(token, payload) {
     deferredJobs = recordPromotionsLocked_(promotedBookings, usersById, catsById, actor.Nickname || actor.FullName);
 
     var firstOwner = usersById[String(seed.UserID)];
-    var firstCat = catsById[String(seed.CategoryID)];
+    var seedCatId = String(seed.CategoryID);
+    var firstCat = catsById[seedCatId] || (seedCatId.indexOf('__') !== -1 ? catsById[seedCatId.split('__')[0]] : null);
     appendAuditLog_({
       actorUserId: actor.UserID,
       actorName: actor.Nickname || actor.FullName,
@@ -1636,8 +1670,11 @@ function dashStatWeight_(groupType, period) {
 
 function dashCatDto_(row) {
   if (!row) return null;
+  var catId = String(dashField_(row, 'CategoryID', 'categoryId', ''));
+  var deptId = String(dashField_(row, 'DepartmentID', 'departmentId', ''));
+  var baseId = String(dashField_(row, 'BaseCategoryID', 'baseCategoryId', ''));
   return {
-    categoryId: String(dashField_(row, 'CategoryID', 'categoryId', '')),
+    categoryId: catId,
     groupType: String(dashField_(row, 'GroupType', 'groupType', '')),
     name: String(dashField_(row, 'Name', 'name', '')),
     shortLabel: String(dashField_(row, 'ShortLabel', 'shortLabel', '')),
@@ -1649,7 +1686,10 @@ function dashCatDto_(row) {
     colorToken: String(dashField_(row, 'ColorToken', 'colorToken', '')),
     isActive: dashBool_(dashField_(row, 'IsActive', 'isActive', true)),
     sortOrder: dashInt_(dashField_(row, 'SortOrder', 'sortOrder', 0), 0),
-    isSystemDefault: dashBool_(dashField_(row, 'IsSystemDefault', 'isSystemDefault', false))
+    isSystemDefault: dashBool_(dashField_(row, 'IsSystemDefault', 'isSystemDefault', false)),
+    departmentId: deptId,
+    baseCategoryId: baseId,
+    quotaScopeKey: baseId || catId
   };
 }
 

@@ -126,11 +126,11 @@ function authDaysBetween_(earlierIso, laterIso) {
 
 function validatePasswordStrength_(password) {
   var pwd = String(password || '');
-  if (pwd.length < 8) {
+  if (pwd.length < 4) {
     return {
       ok: false,
       code: 'VALIDATION_ERROR',
-      message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร'
+      message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 4 ตัวอักษร'
     };
   }
   if (pwd.length > 128) {

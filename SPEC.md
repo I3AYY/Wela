@@ -1,8 +1,9 @@
 # Wela (เวร + ลา = เวลา) — Master Technical & Product Specification
 
-> **เวอร์ชันเอกสาร / App Version:** `1.0.0` (Semantic Versioning 2.0.0: `MAJOR.MINOR.PATCH`)  
-> **สถานะเอกสาร:** Finalized v1.0.0 Specification (ซิงก์ตรงกับโครงสร้างโค้ด, 10 ไฟล์ GAS, 10 แท็บ Google Sheets และ 32 RPC Actions)  
-> **กลุ่มเป้าหมาย:** ห้องปฏิบัติการทางการแพทย์ / หน่วยงานภายในโรงพยาบาล (ระยะเริ่มต้น 2 กลุ่มงาน, ~10 คน/กลุ่มงาน) และรองรับการ Clone/Fork ไปติดตั้งใช้กับองค์กรอื่นได้ 100%
+> **เวอร์ชันเอกสาร / App Version:** `1.1.0` (Semantic Versioning 2.0.0: `MAJOR.MINOR.PATCH`) · **Schema:** `v2` (`SCHEMA_VERSION = 2`)  
+> **สถานะเอกสาร:** Finalized v1.1.0 Specification (ซิงก์ตรงกับโครงสร้างโค้ด, 10 ไฟล์ GAS, 10 แท็บ Google Sheets Schema v2 และ 32 RPC Actions)  
+> **Credit:** `developed by P. PURICUMPEE (17-DECEMBER-2026)`  
+> **กลุ่มเป้าหมาย:** ห้องปฏิบัติการทางการแพทย์ / หน่วยงานภายในโรงพยาบาล และรองรับการ Clone/Fork ไปติดตั้งใช้กับองค์กรอื่นได้ 100%
 
 ---
 
@@ -28,7 +29,7 @@
 
 ### 2.1 โลโก้ Wordmark และไอคอน PWA
 - **แนวคิดโลโก้:** **Geometric Clock-Petal "W"** — รูปทรงตัวอักษร **W** แบบเรขาคณิตไทยโมเดิร์นที่ผสานเส้นโค้งมนของกลีบดอกและเข็มนาฬิกา สื่อถึง **เวร + ลา = เวลา** ที่สมดุลและอ่อนโยน
-- **Wordmark:** `Wela · เวลา` ใช้ฟอนต์ `Anuphan` น้ำหนัก SemiBold/Bold
+- **Wordmark:** `Wela · เวลา` ใช้ฟอนต์ `Mitr` น้ำหนัก SemiBold/Bold (จับคู่กับ `IBM Plex Sans Thai`)
 - **ชุดไฟล์ไอคอน & Inline SVG:**
   - Inline SVG `<svg viewBox="0 0 24 24">` สำหรับ Header, Splash Screen และ Favicon (`assets/icons/favicon.svg`)
   - ไฟล์ PNG สำหรับ PWA Manifest และ iOS/Android Home Screen:
@@ -37,8 +38,8 @@
     - `assets/icons/maskable-icon-512.png` (512×512px, safe zone 80% ตรงกลางสำหรับ Android Adaptive Icon)
     - `assets/icons/apple-touch-icon.png` (180×180px พื้นหลังทึบสำหรับ iOS Home Screen)
 
-### 2.2 ระบบสี OKLCH พาสเทล — "ศิลาดล & แสงเช้า" (Celadon & Morning Light)
-ออกแบบตามหลัก 60-30-10 และ Uniform Perceptual Contrast (WCAG AA `>= 4.5:1`) หลีกเลี่ยงพื้นหลังม่วง-ชมพูแบบ AI ทั่วไปและไม่ใช้สีดำสนิท `#000000` ใน Dark Mode:
+### 2.2 ระบบสี OKLCH พาสเทล 3 ชุดสี — "Luminous Pastel Prism" (`prism` / `sakura` / `mint`)
+ออกแบบตามหลัก 60-30-10 และ Uniform Perceptual Contrast (WCAG AA `>= 4.5:1`) รองรับ **3 ชุดสีพาสเทล (`prism` Pastel Prism เป็นค่าเริ่มต้น, `sakura` Sakura Lavender, `mint` Mint Sky)** ทั้ง Light & Dark Mode โดยไม่ใช้สีดำสนิท `#000000` และจำกัด Glassmorphism เฉพาะ Floating Chrome (`.sidebar`, `.topbar`, `.bottom-dock`, `dialog.wela-modal`, `.auth-card`, `.wela-tooltip`, `.palette-popover`) พร้อม Global Ambient Pastel Orbs (`#wela-ambient-bg`), Directional Rim Glow (`.rim-glow`), Pixel Art SVGs (`< 1 KB`) และโลโก้เรืองแสงชุดใหม่:
 
 | บทบาทสี (Semantic Role) | OKLCH Hue (`H`) | Light Mode Token (ตัวอย่างค่าหลัก / Tint) | Dark Mode Token (ตัวอย่างค่าหลัก / Tint) | การใช้งาน |
 |---|---|---|---|---|
@@ -51,10 +52,12 @@
 | **3-Tier Neutral Surfaces** | `175°` (tinted) | `--bg-canvas: oklch(0.985 0.006 175)`<br>`--bg-subtle: oklch(0.960 0.010 175)`<br>`--bg-elevated: oklch(1.000 0.000 0)` | `--bg-canvas: oklch(0.180 0.012 175)`<br>`--bg-subtle: oklch(0.220 0.014 175)`<br>`--bg-elevated: oklch(0.260 0.016 175)` | ไล่ชั้นความลึก 3 ระดับ (`+0.04 L` ใน Dark Mode) |
 | **Text Hierarchy** | `180°` | `--text-primary: oklch(0.24 0.018 180)`<br>`--text-muted: oklch(0.49 0.016 180)` | `--text-primary: oklch(0.94 0.008 180)`<br>`--text-muted: oklch(0.75 0.012 180)` | ข้อความหลักและข้อความรอง (>= 4.5:1) |
 
-### 2.3 ตัวอักษรภาษาไทย (Thai 4-Tier Vowel Safety)
-- **Font Pairing:**
-  - **Headings / Wordmark:** `'Anuphan', sans-serif` (บุคลิกไทยโมเดิร์น ชัดเจน โปร่งตา)
-  - **Body / UI Controls / Tables:** `'IBM Plex Sans Thai', sans-serif` (อ่านง่ายทั้งตัวอักษรไทยและตัวเลข)
+### 2.3 ตัวอักษรภาษาไทย (Thai 4-Tier Vowel Safety) & Multi-Font Pairing
+- **Font Pairing (4 ตระกูล):**
+  - **Headings / Display / Wordmark (`--font-display`):** `'Mitr', 'IBM Plex Sans Thai', system-ui, sans-serif` (บุคลิกนุ่มนวลอ่านง่าย ชัดเจน โปร่งตา)
+  - **Body / UI Controls / Tables (`--font-sans`):** `'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif` (อ่านง่ายทั้งตัวอักษรไทยและตัวเลข)
+  - **Monospace / Codes (`--font-mono`):** `'JetBrains Mono', ui-monospace, monospace`
+  - **Pixel Badge (`--font-pixel`):** `'Silkscreen', 'JetBrains Mono', monospace` *(ใช้เฉพาะป้าย ASCII/ตัวเลข เช่น `v1.1.0` เท่านั้น ห้ามใช้กับภาษาไทย)*
 - **กฎความปลอดภัยสระ-วรรณยุกต์ 4 ชั้น:**
   - `line-height`: Body `1.65` (`1.6–1.7`), Headings `1.40` (`1.35–1.45`), Buttons/Table cells `1.50` (`1.45–1.55`) — ห้ามใช้ `leading-none` หรือ `leading-tight`
   - **ห้ามใส่ positive `letter-spacing`** กับข้อความภาษาไทย
@@ -63,21 +66,21 @@
 
 ### 2.4 UX/UI Archetype & Anti-AI Slop Guardrails
 - **Scoped Hybrid Archetype:**
-  - Shell หลัก, ปฏิทิน, ฟอร์มลงเวร–ลา, มุมมองมือถือ: `data-archetype="utility-pwa"` (เน้นใช้งานเร็วทุกวัน, Touch Target `>= 44px` ภายใต้ `@media (pointer: coarse)`, ปุ่มบันทึกหลักอยู่ในโซนนิ้วโป้ง)
+  - Shell หลัก, ปฏิทิน, ฟอร์มลงเวร–ลา, มุมมองมือถือ, หน้า About: `data-archetype="utility-pwa"` (เน้นใช้งานเร็วทุกวัน, Collapsible Mini-Rail Sidebar `4.65rem`, Touch Target `>= 44px` ภายใต้ `@media (pointer: coarse)`, ปุ่มบันทึกหลักอยู่ในโซนนิ้วโป้ง)
   - หน้า Dashboard สถิติ, ตารางสรุป, หน้า Admin จัดการผู้ใช้/Log: `data-archetype="dashboard"` (เน้นสแกนข้อมูลเร็ว, `table-layout: fixed`, `border-collapse: separate; border-spacing: 0;` สำหรับ Sticky header)
-- **Selective Glassmorphism:** ใช้ `backdrop-filter: blur(12px)` กับพื้นหลังโปร่ง `0.76–0.84` (พร้อม `@supports not (backdrop-filter: blur(1px))` fallback ทึบ) **เฉพาะ** Floating Top Header, Mobile Bottom Nav Dock, `<dialog>` Modals และ Login/Setup Card ห้ามใช้กับ Card ในรายการที่เลื่อน
+- **Selective Glassmorphism:** ใช้ `backdrop-filter: blur(12px)` กับพื้นหลังโปร่ง `0.76–0.84` (พร้อม `@supports not (backdrop-filter: blur(1px))` fallback ทึบ) **เฉพาะ** Sidebar, Floating Top Header, Mobile Bottom Nav Dock, `<dialog>` Modals, Glass Tooltips (`[data-tooltip]`), Palette Popover และ Login/Setup Card ห้ามใช้กับ Card ในรายการที่เลื่อน
 - **No Card-Soup:** จำกัดความลึกไม่เกิน 1 ระดับ Card; ใช้ Whitespace -> Typography -> `1px` Hairline Divider -> Soft Tint ก่อนยกเป็น Card
-- **Zero-Emoji UI Chrome:** ห้ามใช้อีโมจิใน Navbar, ปุ่ม, Header หรือป้ายสถานะ ให้ใช้ **Inline Duotone SVG Sprite** (`viewBox="0 0 24 24"`, `stroke-width: 1.75`, `currentColor`) ทั้งระบบ
-- **5 UI States ครบทุกหน้าจอ:**
-  1. **Ideal:** ลำดับสายตาชัดเจน, ตัวเลข `tabular-nums`, Light/Dark mode สมดุล
-  2. **Skeleton Loading:** GPU-shimmer skeleton สัดส่วนตรงตาม `line-height` ภาษาไทย (หน่วง 150ms กันกระพริบ)
-  3. **Contextual Empty:** แยกชัดเจนระหว่าง *First-Time Empty* (ชวนตั้งค่า/ลงรายการแรก) กับ *Filtered Empty* (ปุ่มล้างตัวกรอง)
+- **Zero-Emoji UI Chrome:** ห้ามใช้อีโมจิใน Navbar, ปุ่ม, Header หรือป้ายสถานะ ให้ใช้ **Inline Duotone SVG Sprite** (`js/icons.js`, 80 ไอคอน) และ Pixel Art SVGs (`< 1 KB`, `shape-rendering="crispEdges"`) ทั้งระบบ
+- **5 UI States ครบทุกหน้าจอ & SweetAlert-Style Glass Modals:**
+  1. **Ideal:** ลำดับสายตาชัดเจน, ตัวเลข `tabular-nums`, Light/Dark mode + 3 Palettes สมดุล
+  2. **Skeleton Loading:** GPU-shimmer skeleton สัดส่วนตรงตาม `line-height` ภาษาไทย (หน่วง `80ms` กันกระพริบ) พร้อมแถบโหลดด้านบน `#wela-top-progress` (`topProgress`) และสถานะโหลดทันทีเมื่อสลับเดือน/กลุ่มงาน
+  3. **Contextual Empty:** แยกชัดเจนระหว่าง *First-Time Empty* (พร้อม `PIXEL_CALENDAR_EMPTY_SVG`) กับ *Filtered Empty* (ปุ่มล้างตัวกรอง)
   4. **Recoverable Error:** แสดงสาเหตุภาษาไทยที่เข้าใจง่าย พร้อมปุ่ม **"ลองใหม่"** โดยยังคงค่าที่ผู้ใช้กรอกค้างไว้ในฟอร์ม
-  5. **Confirmation / Undo:** ใช้ native `<dialog>` ยืนยันสำหรับงานสำคัญ/ลบถาวร และ 5-second Undo Toast สำหรับรายการย้อนกลับได้ — **ห้ามใช้ `window.alert()` หรือ `window.confirm()`**
-- **Latency-Masking Branded Intro (Splash Screen):**
-  - แสดงโลโก้ Clock-Petal "W" + Wordmark `Wela · เวลา` ด้วย Curtain Reveal / Blur-to-Focus
-  - จำกัดเวลาไม่เกิน `2.4 วินาที` (`maxMs = 2400`) ทำงานขนานกับการโหลด Bootstrap/SWR (`Promise.race` + timeout cap กันค้างเมื่อเน็ตช้า)
-  - เล่นเพียง **1 ครั้งต่อ Session** (ตรวจผ่าน `sessionStorage`), กดแตะจอ / `Esc` / `Space` ข้ามได้ทันที และข้ามใน `0ms` เมื่อตั้งค่า `prefers-reduced-motion: reduce`
+  5. **Confirmation / Loading / Undo (`<dialog>`):** ใช้ native `<dialog>` ยืนยัน (`#wela-confirm-dialog`), SweetAlert-style Glass Loading/Result (`#wela-alert-dialog`, `.wela-swal` พร้อม `withLoadingModal` / `showResultAlert`) และ 5-second Undo Toast — **ห้ามใช้ `window.alert()` หรือ `window.confirm()`** (แก้ไข base `dialog.wela-modal` ให้คง `flex-direction: column` ตลอดแอนิเมชันปิด)
+- **Latency-Masking Branded Intro (W-Clock Choreography + Canvas 2D Burst):**
+  - แสดง `WELA_LOGO_ANIMATED_SVG` (วาดเส้นตัว W -> หมุนหน้าปัด -> เข็มบัว 360°) + Wordmark `Wela · เวลา` ด้วย Blur-to-Focus & `clip-path` Curtain Reveal พร้อมเอฟเฟกต์ Canvas 2D Celebration Burst (`triggerContextBurst`, `dpr <= 2`)
+  - จำกัดเวลาไม่เกิน `2.6 วินาที` (`minMs = 1550`, `maxMs = 2600`) ทำงานขนานกับการโหลด Bootstrap/SWR (`Promise.race` + timeout cap กันค้างเมื่อเน็ตช้า)
+  - เล่นเพียง **1 ครั้งต่อ Session** (`wela_intro_seen_v1_1`), กดแตะจอ / `Esc` / `Space` ข้ามได้ทันที, ข้ามใน `0ms` เมื่อตั้งค่า `prefers-reduced-motion: reduce`, และกดเล่นซ้ำได้จากหน้า About หรือดับเบิลคลิกโลโก้ (`replayIntroAnimation`)
 - **PWA & Motion Hygiene:** ใช้ `100dvh`, `viewport-fit=cover`, `env(safe-area-inset-*)`, `min-width: 0` บน flex/grid children; ห้ามใช้ `transition-all` และรองรับ `@media (prefers-reduced-motion: reduce)`
 
 ---
@@ -108,7 +111,7 @@
   3. **Optional `ORG_CONFIG.GAS_API_URL` (`js/org-config.js`):** สำหรับองค์กรที่ Fork ไปใช้ใน Repo ของตนเองแล้วต้องการกำหนด URL ตายตัว (ต้องไม่ Commit กลับเข้า Public Template)
   4. **L0 Demo Mode (`localStorage: wela_demo_mode`):** เปิดทดลองใช้งานครบทั้ง 32 Actions ผ่าน `js/mockApi.js` โดยไม่ต้องเชื่อมต่อ GAS
 - **เครื่องมือสร้างคำเชิญในหน้า Admin:**
-  - Admin มีเมนู **"สร้าง Magic Link & QR Code องค์กร"** ที่แสดงทั้ง URL พร้อมปุ่มคัดลอก, ปุ่มสร้างและดาวน์โหลด/พิมพ์ภาพ QR Code สำหรับแปะในห้องแล็บหรือส่งเข้ากลุ่ม LINE
+  - Admin มีเมนู **"สร้าง Magic Link & QR Code องค์กร"** ที่แสดงทั้ง URL พร้อมปุ่มคัดลอก, ปุ่มสร้าง QR Code มาตรฐาน **ISO/IEC 18004 (Version 1–20, Byte Mode, EC Level L, 8-Mask Scoring)** พร้อมปุ่มดาวน์โหลดภาพ **`.png` (640×640px)**, **`.svg`** และปุ่มพิมพ์สำหรับแปะในห้องแล็บหรือส่งเข้ากลุ่ม LINE
   - **หมายเหตุสำคัญสำหรับ iOS Safari PWA:** บน iOS เมื่อเพิ่มเว็บลงหน้าจอโฮม (Add to Home Screen) พื้นที่ `localStorage` ของ Standalone PWA จะแยกจาก Safari ปกติ — แอพต้องแสดงคำแนะนำขั้นตอนชัดเจนให้ผู้ใช้เปิดลิงก์ผ่าน Safari แล้วติดตั้ง จากนั้นวาง URL/สแกน QR 1 ครั้งในหน้าเชื่อมต่อของตัวแอพ PWA ที่ติดตั้งแล้ว (หรือตั้งค่าใน `js/org-config.js` เฉพาะ Repo ขององค์กรเอง)
 
 ### 3.3 First-Time Organization Bootstrap (สร้าง Admin คนแรกโดยไม่ Hardcode อีเมล)
@@ -122,79 +125,83 @@
 4. เมื่อ `Users` มี 0 แถวและ `isBootstrapped === false` แอพจะเปิดหน้า **"ตั้งค่าองค์กรและบัญชีผู้ดูแลระบบคนแรก"**:
    - กรอก `BOOTSTRAP_SETUP_CODE` (ยืนยันสิทธิ์เจ้าของระบบ)
    - กรอก `org_name` (ชื่อโรงพยาบาล/หน่วยงาน)
-   - สร้างกลุ่มงานเริ่มต้น (อย่างน้อย 1 กลุ่มงาน เช่น `กลุ่มงานเทคนิคการแพทย์ — เคมีคลินิก`, `จุลชีววิทยา`)
-   - กรอกข้อมูลบัญชี Admin คนแรก (`username`, `password`, `full_name`, `nickname`, `email`, `position`, `department_id`)
+   - สร้างกลุ่มงานเริ่มต้น (อย่างน้อย 1 กลุ่มงาน เช่น `กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์` รหัส `CLINPATH`, `กลุ่มงานพยาธิวิทยากายวิภาค` รหัส `ANATPATH`)
+   - กรอกข้อมูลบัญชี Admin คนแรก (`username`, `password` ขั้นต่ำ 4 ตัวอักษร, `full_name`, `nickname`, `email`, `position`, `department_id`)
 5. เมื่อบันทึกสำเร็จ Server จะตั้ง `org_bootstrapped = true`, ลบ `BOOTSTRAP_SETUP_CODE` ทิ้งถาวร, ออก Session 30 วันให้ Admin ทันที และล็อกหน้า Wizard นี้ตลอดไป (หากต้องการเพิ่ม Admin คนที่ 2 ขึ้นไป Admin สามารถแต่งตั้งสมาชิกคนอื่นในแอพได้ทันที)
 
 ### 3.4 Service Worker & Offline Read-Only Mode
-- `sw.js` ใช้ค่า `CACHE_NAME = 'wela-v1.0.0'`:
+- `sw.js` ใช้ค่า `CACHE_NAME = 'wela-v1.1.0'` และ `FONT_CACHE = 'wela-fonts-v2'`:
   - **Bypass (Network-Only):** `script.google.com`, `script.googleusercontent.com`
-  - **Network-First (Fallback to Cache):** `.html`, `.css`, `.js`, `manifest.json`
-  - **Cache-First:** `assets/icons/*` และไฟล์ฟอนต์ที่แคชไว้
+  - **Network-First (Fallback to Cache):** `.html`, `.css`, `.js`, `manifest.json`, `VERSION.json`
+  - **Cache-First:** `assets/icons/*` และไฟล์ฟอนต์ที่แคชไว้ (SWR)
 - เมื่ออุปกรณ์ขาดการเชื่อมต่อ (`navigator.onLine === false` หรือ fetch ล้มเหลว):
   - แสดงแถบสถานะ **"โหมดออฟไลน์ (อ่านได้อย่างเดียว)"**
   - ผู้ใช้ยังดูปฏิทิน ข้อมูลรายวัน รายชื่อเพื่อนร่วมงาน และสถิติล่าสุดจาก `localStorage` SWR Cache ได้ปกติ
   - ปุ่มสร้าง/แก้ไข/ยกเลิกรายการและการตั้งค่าจะปิดการใช้งานชั่วคราวพร้อมคำอธิบาย
 
-### 3.5 โครงสร้างโฟลเดอร์โปรเจกต์ (Finalized Repository Structure)
+### 3.5 โครงสร้างโฟลเดอร์โปรเจกต์ (Finalized Versioned Repository Structure)
 ```text
 Wela/
-├── index.html                  # App shell, fonts, anti-FOUC theme script, Splash curtain, <dialog> root
-├── manifest.json               # PWA manifest (name, version 1.0.0, icons 192/512/maskable, display: standalone)
-├── sw.js                       # Service Worker (CACHE_NAME = 'wela-v1.0.0', Network-First/Cache-First/Bypass)
-├── VERSION.json                # SemVer metadata (version: 1.0.0, schemaVersion: 1, minCalendarDate: 2027-01-01)
-├── CHANGELOG.md                # Keep a Changelog + SemVer 2.0.0 release notes
-├── DEPLOY_GUIDE.md             # คู่มือติดตั้งทีละขั้นตอนภาษาไทย (Sheet -> 10 GAS files -> GitHub Pages -> PWA)
-├── README.md                   # ภาพรวมโปรเจกต์ เลขเวอร์ชัน Demo Mode และการนำไปใช้งาน
-├── SPEC.md                     # เอกสารสเปกหลักฉบับนี้
-├── assets/
-│   └── icons/
-│       ├── favicon.svg         # Clock-Petal "W" SVG
-│       ├── apple-touch-icon.png # 180×180px solid pastel iOS icon
-│       ├── icon-192.png        # 192×192px PWA icon
-│       ├── icon-512.png        # 512×512px PWA icon
-│       └── maskable-icon-512.png # 512×512px Android Adaptive Maskable icon
-├── css/
-│   ├── tokens.css              # OKLCH palette, 3-tier surfaces, Light/Dark & Thai typography tokens
-│   ├── base.css                # Reset, Thai line-height safety, skeleton, toast, <dialog>, A4 Print CSS
-│   ├── components.css          # Buttons, pills, badges, forms, tables, modals, notifications, avatar
-│   └── layout.css              # App shell, selective glassmorphism, calendar grid & mobile agenda
-├── js/
-│   ├── version.js              # SemVer SSOT: APP_VERSION = '1.0.0', SCHEMA_VERSION, MIN_CALENDAR_DATE, CACHE_NAME
-│   ├── org-config.example.js   # ตัวอย่างเทมเพลตตั้งค่าองค์กร (GAS_API_URL: "", ORG_NAME: "")
-│   ├── org-config.js           # เทมเพลตว่างใน Public Repo (ห้ามฝัง URL/อีเมลในต้นฉบับ)
-│   ├── config.js               # Re-exports version.js + 4-tier GAS URL resolver (Magic Link / localStorage / org-config / Demo)
-│   ├── api.js                  # POST text/plain transport, Demo Mode router, SWR cache, Offline guard
-│   ├── mockApi.js              # Full L0 Demo Mode ครบทั้ง 32 RPC Actions พร้อมข้อมูลตัวอย่าง พ.ศ. 2570
-│   ├── utils.js                # พ.ศ. 2570+ date math, fiscal year, CSV formula guard, 160px cropper, QR SVG, LINE copy
-│   ├── icons.js                # Zero-Emoji inline Duotone SVG sprite registry & Clock-Petal logo/wordmark
-│   ├── ui.js                   # Native <dialog>, 5s Undo Toast, Skeleton, State-Morph button, Splash controller
-│   ├── state.js                # Centralized reactive store (user, org, dept, calendar, avatarsMap, filters)
-│   ├── app.js                  # Router, boot flow, Magic Link handler, SW registration, theme switch, PWA guide
-│   └── modules/
-│       ├── auth.js             # Org Connect + Demo Mode, First-Run Setup Wizard, Login (Password/OTP), Register, Reset
-│       ├── calendar.js         # Desktop Month Grid, Mobile Compact + Agenda, Quick Filters, LINE Copy, Print
-│       ├── bookingModal.js     # Multi-day booking, holiday skip, live preview, Soft Warning, Edit/Cancel
-│       ├── notifications.js    # In-App Bell Drawer, unread counter, mark read
-│       ├── dashboard.js        # Stats SVG charts & tables, Fiscal/Calendar year switch, CSV/XLSX/Print A4
-│       ├── profile.js          # Profile editor, 160x160 avatar cropper, password change, personal Audit Log
-│       └── admin.js            # Users/RBAC, Departments, Categories, Quotas/SpecificDate Overrides, Holidays, Settings, AuditLog
-├── gas/                        # 10 Modular GAS files (คัดลอกวางใน Apps Script Web Editor ไม่ใช้ clasp)
-│   ├── 00_Config.gs            # APP_VERSION = '1.0.0', SCHEMA_VERSION, 10 sheet schemas, default categories
-│   ├── 01_Setup.gs             # setupWelaDatabase() auto-create 10 tabs, secrets, BOOTSTRAP_SETUP_CODE, trigger
-│   ├── 02_Utils_Cache.gs       # LockService wrapper, Chunked CacheService (85KB chunks), sheet batch helpers
-│   ├── 03_Auth_Security.gs     # Salted HMAC-SHA256, 30-day Token, Email OTP, brute-force guard, RBAC & Dept isolation
-│   ├── 04_QueueEngine.gs       # 1-row-per-day Bookings engine, FIFO queue, auto-promote, grandfather, half-day, conflicts
-│   ├── 05_Holidays_Triggers.gs # Daily Google Thai Holidays sync, public_holiday vs observance, admin override guard
-│   ├── 06_Notifications.gs     # In-App Notifications, Thai HTML Email (MailApp), optional Telegram Bot
-│   ├── 07_Handlers_Core.gs     # Core RPC handlers (system, auth, profile, avatars, calendar, bookings, dashboard, audit)
-│   ├── 08_Handlers_Admin.gs    # Admin/Head RPC handlers (quota, users, departments, categories, holidays, settings)
-│   └── 09_Main.gs              # doPost(e) / doGet(e) router dispatching all 32 RPC actions
-└── tests/                      # Automated Node.js verification & unit test suites
-    ├── verifySyntaxAndContract.js # Syntax, GAS global collision, 32-action contract, hygiene, SemVer, sw.js check
-    ├── queueEngine.test.js     # Queue FIFO, auto-promote, half-day, holidays, grandfather, conflicts tests
-    ├── rbac.test.js            # Dept isolation, 30-day backdate, Audit Log visibility, Quota Gate, TokenVersion tests
-    └── utils.test.js           # พ.ศ. 2570 floor, Fiscal/Calendar year boundaries, CSV formula injection guard tests
+├── v1.0.0/                     # เวอร์ชันเริ่มต้น 1.0.0 (เก็บเป็น Archive ไม่ถูกแก้ไข)
+└── v1.1.0/                     # เวอร์ชันปัจจุบัน 1.1.0 (Luminous Pastel Prism & Per-Dept Categories)
+    ├── index.html              # App shell, 4 Google Fonts, anti-FOUC theme/palette/sidebar script, top progress, ambient orbs, <dialog> root
+    ├── manifest.json           # PWA manifest (name, version 1.1.0, icons 192/512/maskable, display: standalone)
+    ├── sw.js                   # Service Worker (CACHE_NAME = 'wela-v1.1.0', FONT_CACHE = 'wela-fonts-v2')
+    ├── VERSION.json            # SemVer metadata (version: 1.1.0, schemaVersion: 2, minCalendarDate: 2027-01-01, releasedAt: 2026-12-17)
+    ├── CHANGELOG.md            # Keep a Changelog + SemVer 2.0.0 release notes
+    ├── RELEASE_NOTES.md        # สรุปการอัปเกรด 13 ข้อ, รายชื่อไฟล์ GAS/GitHub Pages ที่เปลี่ยน และขั้นตอนอัปเกรดจาก v1.0.0
+    ├── DEPLOY_GUIDE.md         # คู่มือติดตั้งทีละขั้นตอนภาษาไทย (Sheet -> 10 GAS files -> GitHub Pages -> PWA)
+    ├── README.md               # ภาพรวมโปรเจกต์ เลขเวอร์ชัน Demo Mode และการนำไปใช้งาน
+    ├── SPEC.md                 # เอกสารสเปกหลักฉบับนี้
+    ├── assets/
+    │   └── icons/
+    │       ├── favicon.svg         # Clock-Petal "W" Luminous Pastel Prism SVG
+    │       ├── apple-touch-icon.png # 180×180px solid pastel iOS icon
+    │       ├── icon-192.png        # 192×192px PWA icon
+    │       ├── icon-512.png        # 512×512px PWA icon
+    │       └── maskable-icon-512.png # 512×512px Android Adaptive Maskable icon
+    ├── css/
+    │   ├── tokens.css          # 3 OKLCH Pastel Palettes (prism/sakura/mint), Light/Dark, 4-font & Thai typography tokens
+    │   ├── base.css            # Reset, Ambient Orbs, W-clock Intro, Rim Glow, top-progress, Thai safety, A4 Print CSS
+    │   ├── components.css      # Buttons (spring/spin fix), pills, badges, tooltips, palette popover, .wela-swal glass modals
+    │   └── layout.css          # App shell, collapsible Mini-Rail sidebar, calendar grid, mobile agenda & About layout
+    ├── js/
+    │   ├── version.js          # SemVer SSOT: APP_VERSION = '1.1.0', SCHEMA_VERSION = 2, LAUNCH_DATE_ISO, DEVELOPER_CREDIT
+    │   ├── org-config.example.js # ตัวอย่างเทมเพลตตั้งค่าองค์กร (GAS_API_URL: "", ORG_NAME: "")
+    │   ├── org-config.js       # เทมเพลตว่างใน Public Repo (ห้ามฝัง URL/อีเมลในต้นฉบับ)
+    │   ├── config.js           # Re-exports version.js + PALETTE_PRESETS + 4-tier GAS URL resolver
+    │   ├── api.js              # POST text/plain transport, topProgress hook, Demo router, SWR cache, Offline guard
+    │   ├── mockApi.js          # Full L0 Demo Mode (CLINPATH/ANATPATH, per-dept categories showcase, 4-char password)
+    │   ├── utils.js            # พ.ศ. 2570+ date, computeServiceDuration, resolveCategoriesForDepartment, ISO 18004 QR V1–20 + PNG, CSV guard
+    │   ├── icons.js            # Zero-Emoji 80-key inline Duotone SVG sprite, animated logo & 4 Pixel Art SVGs
+    │   ├── ui.js               # Native <dialog>, .wela-swal Loading/Result, 5s Undo Toast, 80ms Skeleton, Intro + Canvas 2D Burst
+    │   ├── state.js            # Centralized reactive store (user, org, dept, categories/allCategories, palette, sidebarCollapsed)
+    │   ├── app.js              # Router (incl. 'about'), Mini-Rail toggle, Palette picker, 550ms Refresh spin, SW & PWA guide
+    │   └── modules/
+    │       ├── about.js        # หน้าเกี่ยวกับแอป, Live Service Uptime, คู่มือ 4 ขั้นตอน, ปุ่ม Replay Intro & Developer Credit
+    │       ├── auth.js         # Org Connect + Demo Mode, First-Run Setup Wizard, Login (Password/OTP), Register (>= 4 char), Reset
+    │       ├── calendar.js     # Desktop Month Grid, Mobile Compact + Agenda, Quick Filters, Dept Categories, LINE Copy, Print
+    │       ├── bookingModal.js # Multi-day booking, holiday skip, live preview, Soft Warning, Edit/Cancel + withLoadingModal
+    │       ├── notifications.js # In-App Bell Drawer, unread counter, mark read
+    │       ├── dashboard.js    # Stats pastel SVG charts & tables, Fiscal/Calendar year switch, CSV/XLSX/Print A4
+    │       ├── profile.js      # Profile editor, 160x160 avatar cropper, >= 4 char password change, personal Audit Log
+    │       └── admin.js        # Users/RBAC, Departments, Per-Dept Categories (+ Reset/Edit), Quotas, Holidays, Settings + QR PNG
+    ├── gas/                    # 10 Modular GAS files (คัดลอกวางใน Apps Script Web Editor ไม่ใช้ clasp)
+    │   ├── 00_Config.gs        # APP_VERSION = '1.1.0', SCHEMA_VERSION = 2, CACHE_KEY_VERSION = 'v2', Categories 15 cols
+    │   ├── 01_Setup.gs         # setupWelaDatabase() auto-create 10 tabs, secrets, BOOTSTRAP_SETUP_CODE, trigger
+    │   ├── 02_Utils_Cache.gs   # LockService, Chunked Cache (v2), ensureSheetHeadersSynced_, resolveCategoriesForDepartment_
+    │   ├── 03_Auth_Security.gs # Salted HMAC-SHA256 (>= 4 char password), 30-day Token, Email OTP, RBAC & Dept isolation
+    │   ├── 04_QueueEngine.gs   # 1-row-per-day Bookings engine, FIFO queue, BaseCategoryID scope/conflict support
+    │   ├── 05_Holidays_Triggers.gs # Daily Google Thai Holidays sync, public_holiday vs observance, admin override guard
+    │   ├── 06_Notifications.gs # In-App Notifications, Thai HTML Email (MailApp), optional Telegram Bot
+    │   ├── 07_Handlers_Core.gs # Core RPC handlers (dept-resolved categories in auth.me/calendar/bookings/dashboard)
+    │   ├── 08_Handlers_Admin.gs # Admin/Head RPC handlers (dept-scoped Quota Gate, per-dept Categories override/reset)
+    │   └── 09_Main.gs          # doPost(e) / doGet(e) router dispatching all 32 RPC actions
+    └── tests/                  # Automated Node.js verification & unit test suites
+        ├── verifySyntaxAndContract.js # Syntax, GAS global collision, 32-action contract, hygiene, SemVer/Schema v2, sw.js check
+        ├── queueEngine.test.js # Queue FIFO, auto-promote, half-day, holidays, grandfather, conflicts tests
+        ├── rbac.test.js        # CLINPATH/ANATPATH isolation, 4-char password, per-dept categories & Quota Gate tests
+        └── utils.test.js       # พ.ศ. 2570 floor, service duration, per-dept scope, ISO 18004 QR decoder + RS syndrome tests
 ```
 
 ---
@@ -204,7 +211,7 @@ Wela/
 ### 4.1 การลงทะเบียนและการอนุมัติบัญชี
 - **ช่องทางสมัครสมาชิกด้วยตนเอง:** ผู้ใช้กรอก:
   1. `username` (ตัวอักษรอังกฤษ/ตัวเลข/`._-`, ไม่ซ้ำในระบบ, case-insensitive)
-  2. `password` (ขั้นต่ำ 8 ตัวอักษร)
+  2. `password` (ขั้นต่ำ **4** ตัวอักษร, สูงสุด 128 ตัวอักษร)
   3. `full_name` (ชื่อ-สกุล)
   4. `nickname` (ชื่อเล่น — ใช้แสดงบนปฏิทินและตารางสรุป)
   5. `email` (ต้องกดรับรหัส OTP 6 หลักทางอีเมลผ่าน GAS `MailApp` เพื่อยืนยันความเป็นเจ้าของอีเมลก่อนส่งใบสมัคร)
@@ -261,7 +268,13 @@ Wela/
 | `shift_afternoon` | เวรบ่าย | `16:00–24:00` | `workday` (วันทำการปกติ) | Cerulean Sky Soft |
 | `shift_holiday_full` | เวรเช้า-บ่าย วันหยุดราชการและนักขัตฤกษ์ | `08:00–24:00` | `holiday` (เสาร์–อาทิตย์ & วันหยุดราชการ) | Deep Cerulean Accent |
 
-*(Admin สามารถเพิ่มเวรใหม่ กำหนดช่วงเวลา และเลือก `day_rule` เป็น `workday`, `holiday`, หรือ `all` ได้)*
+*(Admin สามารถเพิ่มเวรใหม่ กำหนดช่วงเวลา และเลือก `day_rule` เป็น `workday`, `holiday`, หรือ `all` รวมถึงตั้งค่าเฉพาะรายกลุ่มงานผ่านคอลัมน์ `DepartmentID` และ `BaseCategoryID` โดยไม่กระทบกลุ่มงานอื่น)*
+
+#### ง. การปรับแต่งหมวดหมู่แยกรายกลุ่มงาน (Per-Department Categories & Overrides — Schema v2)
+- **ค่าเริ่มต้นกลาง (`DepartmentID === ""`):** ใช้ร่วมกันทุกกลุ่มงานที่ยังไม่ได้ปรับแต่งแยกเฉพาะ
+- **การปรับแต่งเฉพาะกลุ่มงาน (Non-Mutating Override):** เมื่อ Admin แก้ไขหรือปิด/เปิดรายการมาตรฐานขณะที่เลือกกลุ่มงานเป้าหมาย ระบบจะ **ไม่แก้แถวกลาง** แต่สร้าง/อัปเดตแถว Override ด้วยรหัส `<BaseCategoryID>__<DepartmentID>` (`DepartmentID = deptId`, `BaseCategoryID = globalCategoryId`) และอ้างอิงโควต้าด้วย `effectiveCategoryScopeKey` (`BaseCategoryID || CategoryID`)
+- **รายการเฉพาะกลุ่มงาน (Department Custom):** เพิ่มรายการใหม่ที่มี `DepartmentID = deptId` และ `BaseCategoryID = ""` ซึ่งจะปรากฏและลงรายการได้เฉพาะสมาชิกของกลุ่มงานนั้นเท่านั้น
+- **คืนค่าเริ่มต้น (`resetToDefault: true`):** ลบแถว Override ของกลุ่มงานนั้นเพื่อกลับไปใช้ค่าเริ่มต้นกลางทันที
 
 #### ข. กลุ่ม "ลา" (`category = 'leave'`) — ตามระเบียบสำนักนายกรัฐมนตรีว่าด้วยการลาของข้าราชการ
 | รหัสตั้งต้น | ชื่อประเภทการลา | นับรวมวันหยุด (`counts_holidays`) | ลาครึ่งวัน (`allow_half_day`) | กินโควต้าลารายวัน (`consumes_quota`) |
@@ -290,7 +303,7 @@ Wela/
 - **กฎสำคัญ:** กลุ่ม `duty` **ไม่นับรวมเป็นวันลา** ในสถิติการลา และ **ไม่กินโควต้าลารายวัน** แต่ต้องแสดงบนปฏิทินรวมโซนเดียวกับกลุ่มลา (แยกสี Soft Indigo-Slate) และ **หักลบจากจำนวนคนปฏิบัติงานคงเหลือ** ของวันนั้น
 
 ### 5.2 เงื่อนไขบังคับตั้งค่าโควต้าก่อนใช้งาน (Quota Setup Gate)
-- กลุ่มงานที่สร้างใหม่จะมีสถานะ `quota_configured = false` จนกว่า Admin หรือ Head ของกลุ่มงานนั้นจะเข้าไปบันทึก **"โควต้าการลาต่อวัน"** และ **"โควต้าเวรรายประเภทที่เปิดใช้งาน"** ให้ครบ
+- กลุ่มงานที่สร้างใหม่จะมีสถานะ `quota_configured = false` จนกว่า Admin หรือ Head ของกลุ่มงานนั้นจะเข้าไปบันทึก **"โควต้าการลาต่อวัน"** และ **"โควต้าเวรรายประเภทที่เปิดใช้งานในกลุ่มงานนั้น"** ให้ครบ (เวรที่ถูกปิดเฉพาะกลุ่มงานจะไม่ถูกนำมาบังคับใน Quota Gate ของกลุ่มงานนั้น)
 - ระหว่างที่ `quota_configured === false`:
   - แสดงแบนเนอร์แจ้งเตือนชัดเจนบนหน้าปฏิทินของกลุ่มงานนั้น (พร้อมปุ่มลัดไปยังหน้าตั้งค่าโควต้าสำหรับ Admin/Head)
   - **ล็อกปุ่มบันทึกเวร/ลา** ของกลุ่มงานนั้น (ยกเว้นรายการกลุ่ม `duty` หรือจนกว่าจะตั้งค่าโควต้าเรียบร้อย)
@@ -360,22 +373,23 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
 | `TELEGRAM_ENABLED` | `'true'` / `'false'` (ค่าเริ่มต้น `'false'`) |
 | `LAST_HOLIDAY_SYNC` | ISO timestamp ของการซิงก์วันหยุดล่าสุด |
 
-### 6.2 ตาราง Google Sheets (10 แท็บ — Finalized Schema v1)
+### 6.2 ตาราง Google Sheets (10 แท็บ — Finalized Schema v2)
 
 1. **`Users`**: `UserID`, `Username`, `PasswordHash`, `PasswordSalt`, `FullName`, `Nickname`, `Email`, `DepartmentID`, `Position`, `Role` (`admin`/`head`/`staff`), `Status` (`pending`/`active`/`suspended`), `CountsInHeadcount` (`true`/`false`), `HasAvatar` (`true`/`false`), `AvatarVersion` (integer), `TokenVersion` (integer), `CreatedAt`, `UpdatedAt`, `ApprovedBy`
 2. **`Avatars`**: `UserID`, `DataURL` (Base64 `160×160` <= 25,000 chars), `Version` (integer), `UpdatedAt`
    - แยกจาก `Users` เพื่อไม่ให้ข้อมูล Base64 ชะลอการอ่านรายชื่อสมาชิกและรองรับการแคชรายเวอร์ชันผ่าน `avatars.getBatch`
 3. **`Departments`**: `DepartmentID`, `Name`, `Code`, `IsActive`, `QuotaConfigured`, `SortOrder`, `CreatedAt`
-4. **`Categories`**: `CategoryID`, `GroupType` (`shift`/`leave`/`duty`), `Name`, `ShortLabel`, `TimeRange`, `DayRule` (`workday`/`holiday`/`all`), `CountsHolidays` (`true`/`false`), `AllowHalfDay` (`true`/`false`), `ConsumesQuota` (`true`/`false`), `ColorToken`, `IsActive`, `SortOrder`, `IsSystemDefault`
-5. **`Quotas`**: `QuotaID`, `DepartmentID`, `ScopeKey` (`LEAVE_POOL` หรือ `CategoryID` ของเวร), `SpecificDate` (ค่าว่าง `""` สำหรับโควต้าปกติ หรือ `YYYY-MM-DD` สำหรับโควต้าเฉพาะวันพิเศษ — รวมตารางโควต้าปกติและ Override ไว้ในแท็บเดียว), `DailyLimit` (integer), `Reason`, `UpdatedBy`, `UpdatedAt`
-6. **`Bookings`**: `BookingID`, `BookingGroupID`, `DepartmentID`, `UserID`, `GroupType` (`shift`/`leave`/`duty`), `CategoryID`, `Date` (`YYYY-MM-DD`, text `@`), `Period` (`full`/`am`/`pm`), `StatWeight` (`1` หรือ `0.5`), `QuotaScopeKey` (`LEAVE_POOL`, `CategoryID` ของเวร, หรือ `""`), `QueueStatus` (`confirmed`/`standby`/`cancelled`), `QueuePosition` (integer), `QueueTimestamp` (ISO UTC ms string), `Note`, `CreatedBy`, `CreatedAt`, `UpdatedBy`, `UpdatedAt`, `CancelledAt`
+4. **`Categories`** *(15 คอลัมน์ใน Schema v2)*: `CategoryID`, `GroupType` (`shift`/`leave`/`duty`), `Name`, `ShortLabel`, `TimeRange`, `DayRule` (`workday`/`holiday`/`all`), `CountsHolidays` (`true`/`false`), `AllowHalfDay` (`true`/`false`), `ConsumesQuota` (`true`/`false`), `ColorToken`, `IsActive`, `SortOrder`, `IsSystemDefault`, `DepartmentID` (text `@`, ค่าว่าง = ค่าเริ่มต้นกลาง), `BaseCategoryID` (text `@`, อ้างอิง `CategoryID` กลางกรณี Override เฉพาะกลุ่มงาน)
+   - *Zero-Downtime Self-Migration:* `ensureSheetHeadersSynced_()` ใน `gas/02_Utils_Cache.gs` จะตรวจสอบ Row 1 และเติมคอลัมน์ `DepartmentID` และ `BaseCategoryID` ที่ท้ายแท็บให้ชีต v1.0.0 เดิมโดยอัตโนมัติไม่สูญหายข้อมูล
+5. **`Quotas`**: `QuotaID`, `DepartmentID`, `ScopeKey` (`LEAVE_POOL` หรือ `BaseCategoryID || CategoryID` ของเวร), `SpecificDate` (ค่าว่าง `""` สำหรับโควต้าปกติ หรือ `YYYY-MM-DD` สำหรับโควต้าเฉพาะวันพิเศษ — รวมตารางโควต้าปกติและ Override ไว้ในแท็บเดียว), `DailyLimit` (integer), `Reason`, `UpdatedBy`, `UpdatedAt`
+6. **`Bookings`**: `BookingID`, `BookingGroupID`, `DepartmentID`, `UserID`, `GroupType` (`shift`/`leave`/`duty`), `CategoryID`, `Date` (`YYYY-MM-DD`, text `@`), `Period` (`full`/`am`/`pm`), `StatWeight` (`1` หรือ `0.5`), `QuotaScopeKey` (`LEAVE_POOL`, `effectiveCategoryScopeKey` ของเวร, หรือ `""`), `QueueStatus` (`confirmed`/`standby`/`cancelled`), `QueuePosition` (integer), `QueueTimestamp` (ISO UTC ms string), `Note`, `CreatedBy`, `CreatedAt`, `UpdatedBy`, `UpdatedAt`, `CancelledAt`
 7. **`Holidays`**: `HolidayID`, `Date` (`YYYY-MM-DD`, text `@`), `Title`, `HolidayKind` (`public_holiday`/`observance`), `IsNonWorkingDay` (`true`/`false`), `Source` (`google_sync`/`admin`), `IsActive`, `UpdatedBy`, `UpdatedAt`
 8. **`Notifications`**: `NotifID`, `UserID`, `Kind` (`standby_promoted`/`account_status`/`new_registration`/`quota_changed`/`system`), `Title`, `Message`, `RefDate`, `IsRead` (`true`/`false`), `CreatedAt`
 9. **`AuditLogs`**: `LogID`, `Timestamp`, `ActorUserID`, `ActorName`, `TargetUserID`, `TargetName`, `DepartmentID`, `ActionType`, `Summary`, `MetaJSON`
 10. **`Settings`**: `Key`, `Value`, `UpdatedAt`, `UpdatedBy`
-    - คีย์หลัก: `org_name`, `org_bootstrapped` (`true`/`false`), `min_calendar_date` (`2027-01-01`), `app_version` (`1.0.0`), `email_notify_enabled` (`true`), `schema_version` (`1`)
+    - คีย์หลัก: `org_name`, `org_bootstrapped` (`true`/`false`), `min_calendar_date` (`2027-01-01`), `app_version` (`1.1.0`), `email_notify_enabled` (`true`), `schema_version` (`2`)
 
-> **หมายเหตุ Chunked CacheService:** ใช้คีย์รูปแบบแบ่งก้อนขนาดไม่เกิน `85,000` ตัวอักษร (`<= 90 KB`) พร้อมตัวนับยุค (`wela_cal_epoch`) เพื่อให้อัปเดตและ Invalidate ได้เฉพาะจุดและไม่เกินลิมิต `100 KB/key` ของ GAS
+> **หมายเหตุ Chunked CacheService (`CACHE_KEY_VERSION = 'v2'`):** ใช้คีย์รูปแบบแบ่งก้อนขนาดไม่เกิน `85,000` ตัวอักษร (`<= 90 KB`) พร้อมตัวนับยุค (`wela_cal_epoch`) เพื่อให้อัปเดตและ Invalidate ได้เฉพาะจุดและไม่เกินลิมิต `100 KB/key` ของ GAS
 
 ---
 
@@ -388,7 +402,7 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
   ```
 - **Response:** JSON:
   ```json
-  { "ok": true, "data": { ... }, "error": null, "code": "OK", "meta": { "appVersion": "1.0.0", "serverTime": "..." } }
+  { "ok": true, "data": { ... }, "error": null, "code": "OK", "meta": { "appVersion": "1.1.0", "schemaVersion": 2, "serverTime": "..." } }
   ```
 - กรณี Error: `ok: false`, `error: "ข้อความภาษาไทยที่ผู้ใช้เข้าใจ"`, `code: "UNAUTHORIZED" | "FORBIDDEN" | "QUOTA_NOT_CONFIGURED" | "VALIDATION_ERROR" | "LOCK_TIMEOUT" | "RATE_LIMITED" | "NOT_FOUND"`
 
@@ -402,13 +416,13 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
    - `auth.loginPassword` — ตรวจ `username` + `password`, ออก Token อายุ 30 วัน
    - `auth.loginOtp` — ตรวจ `email` + OTP, ออก Token อายุ 30 วัน
    - `auth.resetPassword` — ตรวจ `email` + OTP, ตั้งรหัสใหม่, +1 `TokenVersion`
-   - `auth.me` — โหลดข้อมูลผู้ใช้ปัจจุบัน, กลุ่มงาน, รายการ `Categories`, `unreadNotifications`
+   - `auth.me` — โหลดข้อมูลผู้ใช้ปัจจุบัน, กลุ่มงาน, รายการ `categories` (ทั้งหมด) และ `departmentCategories` (เฉพาะกลุ่มงานปัจจุบัน), `unreadNotifications`
    - `profile.update` — แก้ไข `fullName`, `nickname`, `position` และเปลี่ยนรหัสผ่าน
    - `profile.uploadAvatar` — บันทึก/แทนที่รูปโปรไฟล์ `160×160` ลงแท็บ `Avatars` (ตรวจขนาด `<= 25,000` ตัวอักษร) และเพิ่ม `AvatarVersion`
    - `avatars.getBatch` — ดึงรูปโปรไฟล์แบบกลุ่มตาม `userIds` / `knownVersions` เพื่อลดทราฟฟิกซ้ำซ้อน
 3. **Calendar & Bookings (5 Actions):**
-   - `calendar.getMonth` — โหลดรายการของเดือนที่ขอ (`year`, `month`, `departmentId` เฉพาะ Admin เลือกได้), วันหยุด, โควต้า, สถานะ `quotaConfigured`, รายชื่อสมาชิกกลุ่มงาน และจำนวนคนคงเหลือ
-   - `bookings.preview` — จำลองการลงช่วงวันที่ (คำนวณข้ามวันหยุด, แสดงสถานะคิวหลัก/คิวสำรองทีละวัน, Soft Warnings) โดยยังไม่เขียนลง Sheet
+   - `calendar.getMonth` — โหลดรายการของเดือนที่ขอ (`year`, `month`, `departmentId` เฉพาะ Admin เลือกได้), วันหยุด, โควต้า, `categories` (เฉพาะกลุ่มงาน) + `allCategories`, สถานะ `quotaConfigured`, รายชื่อสมาชิกกลุ่มงาน และจำนวนคนคงเหลือ
+   - `bookings.preview` — จำลองการลงช่วงวันที่ (ตรวจสิทธิ์หมวดหมู่ตามกลุ่มงาน, คำนวณข้ามวันหยุด, แสดงสถานะคิวหลัก/คิวสำรองทีละวัน, Soft Warnings) โดยยังไม่เขียนลง Sheet
    - `bookings.create` — เขียนรายการลงแท็บ `Bookings` ภายใต้ `LockService`, จัดคิว, บันทึก `AuditLogs`
    - `bookings.update` — แก้ไขประเภท/ช่วง/วัน (รักษาคิวถ้าวันเดิม; ย้ายวันให้เข้าคิวใหม่ + เลื่อนคิวสำรองวันเดิม), บันทึก `AuditLogs`
    - `bookings.cancel` — ยกเลิกรายการ + เลื่อนคิวสำรองขึ้นอัตโนมัติ + ส่งแจ้งเตือน (In-App + Email) + บันทึก `AuditLogs`
@@ -416,13 +430,13 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
    - `notifications.list` — ดึงแจ้งเตือนของผู้ใช้ปัจจุบัน (ล่าสุด 50 รายการ)
    - `notifications.markRead` — ทำเครื่องหมายอ่านแล้ว (เดี่ยว / ทั้งหมด)
 5. **Dashboard & Audit Logs (2 Actions):**
-   - `dashboard.getStats` — สรุปสถิติแยกรายคน/รายเดือน/รายปี (รองรับโหมด `'fiscal'` ต.ค.–ก.ย. และ `'calendar'` ม.ค.–ธ.ค.) ตามสิทธิ์ Role
+   - `dashboard.getStats` — สรุปสถิติแยกรายคน/รายเดือน/รายปี (รองรับโหมด `'fiscal'` ต.ค.–ก.ย. และ `'calendar'` ม.ค.–ธ.ค.) ตามสิทธิ์ Role พร้อม `categories` และ `allCategories`
    - `audit.list` — Admin ดูของทุกคน (กรองตามกลุ่มงาน/ผู้ใช้/ประเภทได้); Head และ Staff ดูได้เฉพาะ Log ของตนเองเท่านั้น
 6. **Admin & Head Management (12 Actions):**
-   - `quota.get` / `quota.save` — ตั้งค่าโควต้าปกติ (`SpecificDate = ""`) และโควต้าเฉพาะวัน (`SpecificDate = YYYY-MM-DD`) (Auto-promote หากเพิ่มโควต้า; Grandfather หากลดโควต้า)
+   - `quota.get` / `quota.save` — ตั้งค่าโควต้าปกติ (`SpecificDate = ""`) และโควต้าเฉพาะวัน (`SpecificDate = YYYY-MM-DD`) โดยตรวจเฉพาะเวรที่เปิดใช้งานในกลุ่มงานนั้น (Auto-promote หากเพิ่มโควต้า; Grandfather หากลดโควต้า)
    - `admin.users.list` / `admin.users.update` / `admin.users.resetPassword` — อนุมัติ/ระงับ, แต่งตั้ง `head`/`admin`, ตั้งค่า `CountsInHeadcount`
    - `admin.departments.save` — เพิ่ม/แก้ไข/เปิด-ปิด กลุ่มงาน
-   - `admin.categories.save` — เพิ่ม/แก้ไข/เปิด-ปิด รายการเวร–ลา–ไปราชการ และธง `ConsumesQuota`, `CountsHolidays`, `AllowHalfDay`
+   - `admin.categories.save` — เพิ่ม/แก้ไข/เปิด-ปิด รายการเวร–ลา–ไปราชการ ทั้งระดับกลาง (`departmentId = ""`) และเฉพาะกลุ่มงาน (Non-Mutating Override + `resetToDefault`) และธง `ConsumesQuota`, `CountsHolidays`, `AllowHalfDay`
    - `admin.holidays.save` / `admin.holidays.syncNow` — จัดการวันหยุดพิเศษ (`Source = 'admin'`) และสั่งซิงก์ Google Thai Holidays ทันที
    - `admin.settings.get` / `admin.settings.save` / `admin.settings.testNotify` — ตั้งค่าชื่อองค์กร, เปิด/ปิดอีเมลแจ้งเตือน, ตรวจ `emailQuotaRemaining`, ตั้งค่า Telegram Bot (ส่งกลับเฉพาะ `hasTelegramToken: boolean` ห้ามส่ง Token ดิบ) และทดสอบส่งแจ้งเตือน
 
@@ -431,7 +445,7 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
 ## 8. หน้าจอหลัก ฟีเจอร์เสริม การแจ้งเตือน และการส่งออก (UI Views, Notifications & Exports)
 
 ### 8.1 หน้าจอปฏิทินหลัก (Main Calendar)
-- **Header & Navigation:** โลโก้ Clock-Petal "W" + `Wela · เวลา` (แสดงชื่อองค์กร, ป้ายเวอร์ชัน `v1.0.0`), ตัวเลือกกลุ่มงาน (เฉพาะ Admin), ปุ่มเปลี่ยนเดือน/ปี พ.ศ. (เริ่ม ม.ค. 2570), ปุ่ม **"วันนี้"** (กระโดดไป ม.ค. 2570 หากยังไม่ถึงปี 2570), ปุ่มกระดิ่งแจ้งเตือนพร้อม Badge, สวิตช์ Light/Dark Mode, เมนูผู้ใช้
+- **Header & Navigation:** โลโก้ Clock-Petal "W" (ดับเบิลคลิกเพื่อเล่น Intro Animation ซ้ำได้) + `Wela · เวลา` (แสดงชื่อองค์กรแบบ 2 บรรทัดพร้อม Tooltip, ป้ายเวอร์ชัน `v1.1.0`), ปุ่มย่อ/ขยาย Mini-Rail Sidebar, แถบเครดิตผู้พัฒนา `#sidebar-credit-footer`, ตัวเลือกกลุ่มงาน (เฉพาะ Admin), ปุ่มเปลี่ยนเดือน/ปี พ.ศ. (เริ่ม ม.ค. 2570), ปุ่ม **"วันนี้"** (กระโดดไป ม.ค. 2570 หากยังไม่ถึงปี 2570), ปุ่มรีเฟรช Topbar (หมุนขั้นต่ำ `550ms`), ปุ่มกระดิ่งแจ้งเตือนพร้อม Badge, ตัวสลับ 3 ชุดสีพาสเทล (`Pastel Prism`, `Sakura Lavender`, `Mint Sky`), สวิตช์ Light/Dark Mode, ปุ่มเกี่ยวกับแอป (`#topbar-about-btn`), เมนูผู้ใช้
 - **Quick Filter Bar:**
   - ปุ่มกรองด่วน: `ทั้งหมด` | `เวร` | `ลา` | `ไปราชการ` | `ของฉัน` | `คิวสำรอง`
   - ช่องค้นหาชื่อเล่น/ชื่อเพื่อนร่วมงานแบบทันที (Client-side 0ms)
@@ -455,7 +469,7 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
 
 ### 8.3 ระบบแจ้งเตือน (Notifications)
 1. **In-App Notification Center:** กระดิ่งแจ้งเตือนพร้อมตัวนับ `unread` แจ้งเหตุการณ์: คิวสำรองเลื่อนเป็นคิวหลัก, บัญชีได้รับอนุมัติ/ระงับ, มีผู้สมัครใหม่รอตรวจ (สำหรับ Admin), โควต้าวันที่มีการปรับเปลี่ยน
-2. **Email HTML ผ่าน GAS `MailApp`:** ส่งอีเมลรูปแบบ HTML สีศิลาดลภาษาไทยเมื่อ:
+2. **Email HTML ผ่าน GAS `MailApp`:** ส่งอีเมลรูปแบบ HTML โทนพาสเทลภาษาไทยเมื่อ:
    - ส่ง OTP 6 หลัก (สมัครสมาชิก / เข้าสู่ระบบ / ลืมรหัสผ่าน)
    - คิวสำรองถูกเลื่อนเป็นคิวหลักอัตโนมัติ
    - บัญชีได้รับการอนุมัติหรือถูกระงับ
@@ -469,35 +483,40 @@ $$\text{Remaining}(D) = \text{Headcount}(Dept) - \sum_{u \in Dept} \min\left(1,\
 - **พิมพ์ A4 แนวนอน (`@media print`):**
   - จัดหน้าสำหรับพิมพ์ตารางปฏิทินประจำเดือน (แยกโซน ลา/ไปราชการ กับ เวร อ่านง่ายบนกระดาษขาว-ดำ/สี) และหน้าพิมพ์รายงานสรุปสถิติประจำเดือน/ปีงบประมาณ
 
+### 8.5 หน้าเกี่ยวกับแอป คู่มือ และระยะเวลาให้บริการ (`js/modules/about.js`)
+- แสดง Hero Banner (`.about-hero`) พร้อมโลโก้เคลื่อนไหว `WELA_LOGO_ANIMATED_SVG`, มาสคอต `PIXEL_CLOCK_MASCOT_SVG` และปุ่มเล่นแอนิเมชันเปิดแอปซ้ำ (`replayIntroAnimation()`)
+- แสดงการ์ดสถานะการให้บริการ: เวอร์ชันปัจจุบัน `v1.1.0`, วันที่เปิดให้บริการ `17 ธันวาคม 2569 (17-DECEMBER-2026)`, และตัวนับระยะเวลาให้บริการจริงแบบ Calendar Arithmetic (`computeServiceDuration('2026-12-17')` -> `X ปี Y เดือน Z วัน`)
+- แสดงหลักการทำงานของระบบ, คู่มือใช้งานเบื้องต้น 4 ขั้นตอน, และบัตรเครดิตผู้พัฒนา `developed by P. PURICUMPEE (17-DECEMBER-2026)`
+
 ---
 
 ## 9. การจัดการเวอร์ชัน เอกสารคู่มือ และเกณฑ์การตรวจรับ (SemVer, Docs & Acceptance Criteria)
 
 ### 9.1 การซิงก์เวอร์ชันมาตรฐานสากล (Semantic Versioning 2.0.0)
-เริ่มต้นที่ **`1.0.0`** (`MAJOR.MINOR.PATCH`) โดยทุกการแก้บั๊ก/เพิ่มฟีเจอร์/อัปเกรด ต้องอัปเดตเลขเวอร์ชันให้ตรงกันทุกจุดต่อไปนี้ (ตรวจสอบอัตโนมัติด้วย `tests/verifySyntaxAndContract.js`):
-1. `VERSION.json` (`"version": "1.0.0"`)
-2. `js/version.js` (`APP_VERSION = '1.0.0'`, `CACHE_NAME = 'wela-v1.0.0'` — SemVer SSOT re-exported by `js/config.js`)
-3. `sw.js` (`CACHE_NAME = 'wela-v1.0.0'`)
-4. `manifest.json` (`"version": "1.0.0"`)
-5. `gas/00_Config.gs` (`var APP_VERSION = '1.0.0';`)
-6. `CHANGELOG.md`, `SPEC.md`, `README.md` และ `DEPLOY_GUIDE.md`
-7. Footer / เมนูข้อมูลแอพ (About Dialog) ใน UI
+เริ่มต้นที่ `1.0.0` และอัปเกรดเป็น **`1.1.0`** (`SCHEMA_VERSION = 2`) โดยทุกการแก้บั๊ก/เพิ่มฟีเจอร์/อัปเกรด ต้องอัปเดตเลขเวอร์ชันให้ตรงกันทุกจุดต่อไปนี้ (ตรวจสอบอัตโนมัติด้วย `tests/verifySyntaxAndContract.js`):
+1. `VERSION.json` (`"version": "1.1.0"`, `"schemaVersion": 2`)
+2. `js/version.js` (`APP_VERSION = '1.1.0'`, `SCHEMA_VERSION = 2`, `CACHE_NAME = 'wela-v1.1.0'` — SemVer SSOT re-exported by `js/config.js`)
+3. `sw.js` (`CACHE_NAME = 'wela-v1.1.0'`, `FONT_CACHE = 'wela-fonts-v2'`)
+4. `manifest.json` (`"version": "1.1.0"`)
+5. `gas/00_Config.gs` (`var APP_VERSION = '1.1.0';`, `var SCHEMA_VERSION = 2;`)
+6. `CHANGELOG.md`, `RELEASE_NOTES.md`, `SPEC.md`, `README.md` และ `DEPLOY_GUIDE.md`
+7. Sidebar Footer และหน้า About (`js/modules/about.js`) ใน UI
 
-### 9.2 เอกสารคู่มือติดตั้งภาษาไทย (`DEPLOY_GUIDE.md`)
-จัดทำคู่มือภาษาไทยแบบละเอียดทีละขั้นตอนสำหรับผู้ดูแลระบบที่ไม่เคยใช้โค้ดมาก่อน ครอบคลุม 8 ขั้นตอนหลัก:
-1. การสร้าง Google Sheet เปล่าสำหรับองค์กร (Private)
+### 9.2 เอกสารคู่มือติดตั้งภาษาไทย (`DEPLOY_GUIDE.md` & `RELEASE_NOTES.md`)
+จัดทำคู่มือภาษาไทยแบบละเอียดทีละขั้นตอนสำหรับผู้ดูแลระบบที่ไม่เคยใช้โค้ดมาก่อน ครอบคลุม 8 ขั้นตอนหลักใน `DEPLOY_GUIDE.md` และคู่มืออัปเกรดจาก `v1.0.0` → `v1.1.0` ใน `RELEASE_NOTES.md`:
+1. การสร้าง Google Sheet เปล่าสำหรับองค์กร (Private) หรืออัปเกรดชีต v1.0.0 เดิมแบบ Zero-Downtime ผ่าน `ensureSheetHeadersSynced_()`
 2. การคัดลอกวางไฟล์ GAS ทั้ง 10 ไฟล์ (`gas/00_Config.gs` – `gas/09_Main.gs`) ใน Google Apps Script Web Editor (ไม่ใช้ `clasp`)
 3. การรัน `setupWelaDatabase()` ครั้งแรก การอนุญาตสิทธิ์ (Authorize OAuth Scopes), วิธีดู `BOOTSTRAP_SETUP_CODE` ใน Execution Log และตรวจสอบ Daily Trigger วันหยุดไทย
 4. การ Deploy Web App (`Execute as: Me`, `Who has access: Anyone`) และวิธี Deploy **"New version"** เมื่อมีการอัปเดตโค้ดในอนาคตโดยไม่ทำให้ URL เดิมเปลี่ยน
-5. การสร้าง GitHub Repository / อัปโหลดไฟล์ และเปิด **GitHub Pages**
-6. การเชื่อมต่อองค์กรด้วย **Magic Link (`?api=...`) / QR Code** (หรือกรอกใน `js/org-config.js` เฉพาะ Repo ขององค์กรเอง), การตั้งค่า Admin คนแรกผ่าน First-Run Setup Wizard, การตั้งโควต้าเริ่มต้น และการแจก Magic Link/QR ให้เจ้าหน้าที่
+5. การสร้าง GitHub Repository / อัปโหลดไฟล์จาก `Wela/v1.1.0/` และเปิด **GitHub Pages**
+6. การเชื่อมต่อองค์กรด้วย **Magic Link (`?api=...`) / QR Code** (หรือกรอกใน `js/org-config.js` เฉพาะ Repo ขององค์กรเอง), การตั้งค่า Admin คนแรกผ่าน First-Run Setup Wizard, การปรับประเภทเวร–ลาแยกกลุ่มงาน, การตั้งโควต้าเริ่มต้น และการแจก Magic Link/QR (.png/.svg) ให้เจ้าหน้าที่
 7. วิธีติดตั้งเป็นแอปบนมือถือ (PWA Install Guide) ทั้ง **iOS Safari (Add to Home Screen + ข้อแนะนำสำคัญเรื่อง `localStorage` แยกกันระหว่าง Safari กับ Home Screen PWA)** และ **Android Chrome**
 8. ขั้นตอนให้โรงพยาบาลอื่น Fork / Clone Repo ไปใช้งานต่ออย่างสะอาด 100% (Zero Secrets / Zero Creator Emails / Zero Hardcoded URLs)
 
 ### 9.3 เกณฑ์ตรวจรับสำหรับขั้นตอนถัดไป (Acceptance Criteria Checklist)
-- [ ] **Repo Hygiene:** ไม่มี GAS URL, Sheet ID, Password, Token หรืออีเมลผู้สร้างในไฟล์ Repo ใดๆ ทั้งสิ้น
-- [ ] **Multi-Org Bootstrap:** รัน `setupWelaDatabase()` ใน Sheet ใหม่แล้วตั้งค่า Admin คนแรกผ่านเว็บแอพได้ทันทีโดยไม่ต้องแก้โค้ด
-- [ ] **Auth & RBAC:** สมัครสมาชิกต้องยืนยัน Email OTP และรอ Admin อนุมัติ; ล็อกอินได้ทั้ง Password และ Email OTP; Head/Staff เห็นเฉพาะกลุ่มงานตน; Audit Log เห็นครบเฉพาะ Admin ส่วนคนอื่นเห็นเฉพาะของตน
-- [ ] **Quota Gate & Standby Queue:** บล็อกการลงเวร–ลาหากยังไม่ได้ตั้งโควต้า; คิวสำรองเลื่อนขึ้นอัตโนมัติพร้อมแจ้งเตือน In-App + Email เมื่อคนก่อนหน้ายกเลิกหรือย้ายวัน; เปลี่ยนประเภทลาในวันเดิมคงคิวเดิมไว้
-- [ ] **Calendar Rules:** เริ่ม ม.ค. 2570, สัปดาห์เริ่มวันอาทิตย์, แยกวันหยุดราชการออกจากวันเทศกาลสากล (คริสต์มาสไม่นับเป็นวันหยุด), Daily Sync ไม่เขียนทับวันหยุดที่ Admin ตั้งเอง, ลาข้ามวันหยุดและครึ่งวัน (`0.5` สถิติ / `1` โควต้า) ทำงานถูกต้อง, Soft Warning เมื่อลาชนเวร
-- [ ] **Handcrafted UI & PWA:** โทนสี OKLCH ศิลาดล & แสงเช้า (Light/Dark), ฟอนต์ไทยไม่ตกสระ/วรรณยุกต์, Zero-Emoji Chrome, ครบ 5 UI states, Offline Read-Only ผ่าน SWR + Service Worker, Export CSV/Excel ปลอดภัย และพิมพ์ A4 แนวนอนสวยงาม
+- [x] **Repo Hygiene:** ไม่มี GAS URL, Sheet ID, Password, Token หรืออีเมลผู้สร้างในไฟล์ Repo ใดๆ ทั้งสิ้น
+- [x] **Multi-Org Bootstrap:** รัน `setupWelaDatabase()` ใน Sheet ใหม่แล้วตั้งค่า Admin คนแรกผ่านเว็บแอพได้ทันทีโดยไม่ต้องแก้โค้ด (และชีต v1.0.0 เดิมอัปเกรดเป็น Schema v2 ได้อัตโนมัติ)
+- [x] **Auth & RBAC:** สมัครสมาชิกต้องยืนยัน Email OTP และรอ Admin อนุมัติ; รหัสผ่านขั้นต่ำ 4 ตัวอักษร; ล็อกอินได้ทั้ง Password และ Email OTP; Head/Staff เห็นเฉพาะกลุ่มงานตน; Audit Log เห็นครบเฉพาะ Admin ส่วนคนอื่นเห็นเฉพาะของตน
+- [x] **Quota Gate, Per-Dept Categories & Standby Queue:** แยกปรับแต่งเวร–ลา–ไปราชการตามกลุ่มงานได้โดยไม่กระทบกลุ่มงานอื่น; บล็อกการลงเวร–ลาหากยังไม่ได้ตั้งโควต้า (โดยเวรที่ปิดในกลุ่มงานนั้นไม่บล็อก Gate); คิวสำรองเลื่อนขึ้นอัตโนมัติพร้อมแจ้งเตือน In-App + Email เมื่อคนก่อนหน้ายกเลิกหรือย้ายวัน; เปลี่ยนประเภทลาในวันเดิมคงคิวเดิมไว้
+- [x] **Calendar Rules:** เริ่ม ม.ค. 2570, สัปดาห์เริ่มวันอาทิตย์, แยกวันหยุดราชการออกจากวันเทศกาลสากล (คริสต์มาสไม่นับเป็นวันหยุด), Daily Sync ไม่เขียนทับวันหยุดที่ Admin ตั้งเอง, ลาข้ามวันหยุดและครึ่งวัน (`0.5` สถิติ / `1` โควต้า) ทำงานถูกต้อง, Soft Warning เมื่อลาชนเวร
+- [x] **Handcrafted UI, QR & PWA:** โทนสี OKLCH Luminous Pastel Prism 3 ชุดสี (Light/Dark), ฟอนต์ไทยไม่ตกสระ/วรรณยุกต์, Zero-Emoji Chrome, ครบ 5 UI states + SweetAlert-style Glass Modals, QR Code มาตรฐาน ISO/IEC 18004 + PNG 640px, Offline Read-Only ผ่าน SWR + Service Worker, Export CSV/Excel ปลอดภัย และพิมพ์ A4 แนวนอนสวยงาม

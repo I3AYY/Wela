@@ -1,9 +1,13 @@
 /**
- * Wela v1.0.0 — Full L0 Demo Mock Backend (All 32 GAS RPC Actions)
+ * Wela v1.1.0 — Full L0 Demo Mock Backend (All 32 GAS RPC Actions)
  *
  * Implements complete in-memory + localStorage persistent simulation of Wela's
  * Google Apps Script backend with synthetic Thai medical lab data:
- * - 2 Departments: กลุ่มงานเคมีคลินิก (CHEM) & กลุ่มงานจุลชีววิทยา (MICRO), ~10 staff each
+ * - Org: โรงพยาบาลตัวอย่าง (Demo Hospital)
+ * - 2 Departments:
+ *   1. กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์ (CLINPATH)
+ *   2. กลุ่มงานพยาธิวิทยากายวิภาค (ANATPATH)
+ * - Per-Department Category Overrides & Custom Categories (e.g. ANATPATH disables เจาะเลือดเช้า and adds เวรเตรียมชิ้นเนื้อด่วน)
  * - Instant Admin / Head / Staff demo role switching
  * - พ.ศ. 2570 (2027) Jan–Mar pre-seeded Bookings (Confirmed, Standby, Half-Day, Duty, Shifts)
  * - Public Holidays vs Observance (Christmas, Valentine's) + Admin holiday protection
@@ -12,7 +16,13 @@
  * - Simulated Email OTP: `123456`
  */
 import { APP_VERSION, SCHEMA_VERSION, MIN_CALENDAR_DATE, STORAGE_KEYS } from './config.js';
-import { addDaysIso, parseIsoDate, getYearRange } from './utils.js';
+import {
+  addDaysIso,
+  parseIsoDate,
+  getYearRange,
+  effectiveCategoryScopeKey,
+  resolveCategoriesForDepartment,
+} from './utils.js';
 
 const LEAVE_POOL = 'LEAVE_POOL';
 const DEMO_AT = String.fromCharCode(64);
@@ -57,76 +67,89 @@ function normalizeScopeKey(scope) {
   return s;
 }
 
+function categoryToDto(cat) {
+  if (!cat) return null;
+  return {
+    ...cat,
+    departmentId: String(cat.departmentId || ''),
+    baseCategoryId: String(cat.baseCategoryId || ''),
+    quotaScopeKey: effectiveCategoryScopeKey(cat),
+  };
+}
+
 function makeInitialCategories() {
   return [
-    // Shifts (3)
-    { categoryId: 'shift_morning_blood', groupType: 'shift', name: 'เจาะเลือดเช้า', shortLabel: 'เจาะเลือด', timeRange: '07:00–08:00', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-morning', isActive: true, sortOrder: 10, isSystemDefault: true },
-    { categoryId: 'shift_afternoon', groupType: 'shift', name: 'เวรบ่าย', shortLabel: 'เวรบ่าย', timeRange: '16:00–24:00', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-afternoon', isActive: true, sortOrder: 20, isSystemDefault: true },
-    { categoryId: 'shift_holiday_full', groupType: 'shift', name: 'เวรเช้า-บ่าย วันหยุดราชการและนักขัตฤกษ์', shortLabel: 'เวรวันหยุด', timeRange: '08:00–24:00', dayRule: 'holiday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-holiday', isActive: true, sortOrder: 30, isSystemDefault: true },
-    // Leaves (11)
-    { categoryId: 'leave_sick', groupType: 'leave', name: 'ลาป่วย', shortLabel: 'ป่วย', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-sick', isActive: true, sortOrder: 110, isSystemDefault: true },
-    { categoryId: 'leave_personal', groupType: 'leave', name: 'ลากิจส่วนตัว', shortLabel: 'กิจ', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-personal', isActive: true, sortOrder: 120, isSystemDefault: true },
-    { categoryId: 'leave_annual', groupType: 'leave', name: 'ลาพักผ่อน', shortLabel: 'พักผ่อน', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-annual', isActive: true, sortOrder: 130, isSystemDefault: true },
-    { categoryId: 'leave_paternity', groupType: 'leave', name: 'ลาไปช่วยเหลือภริยาที่คลอดบุตร', shortLabel: 'ช่วยคลอด', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'leave-paternity', isActive: true, sortOrder: 140, isSystemDefault: true },
-    { categoryId: 'leave_maternity', groupType: 'leave', name: 'ลาคลอดบุตร', shortLabel: 'ลาคลอด', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-maternity', isActive: true, sortOrder: 150, isSystemDefault: true },
-    { categoryId: 'leave_ordain_hajj', groupType: 'leave', name: 'ลาอุปสมบท หรือลาไปประกอบพิธีฮัจย์', shortLabel: 'อุปสมบท/ฮัจย์', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-ordain', isActive: true, sortOrder: 160, isSystemDefault: true },
-    { categoryId: 'leave_military', groupType: 'leave', name: 'ลาเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล', shortLabel: 'ตรวจเลือก', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-military', isActive: true, sortOrder: 170, isSystemDefault: true },
-    { categoryId: 'leave_study', groupType: 'leave', name: 'ลาไปศึกษา ฝึกอบรม ปฏิบัติการวิจัย หรือดูงาน', shortLabel: 'ลาศึกษา', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-study', isActive: true, sortOrder: 180, isSystemDefault: true },
-    { categoryId: 'leave_intl_org', groupType: 'leave', name: 'ลาไปปฏิบัติงานในองค์การระหว่างประเทศ', shortLabel: 'องค์การฯ', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-intl', isActive: true, sortOrder: 190, isSystemDefault: true },
-    { categoryId: 'leave_spouse', groupType: 'leave', name: 'ลาติดตามคู่สมรส', shortLabel: 'ติดตามคู่สมรส', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-spouse', isActive: true, sortOrder: 200, isSystemDefault: true },
-    { categoryId: 'leave_rehab', groupType: 'leave', name: 'ลาไปฟื้นฟูสมรรถภาพด้านอาชีพ', shortLabel: 'ฟื้นฟูอาชีพ', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-rehab', isActive: true, sortOrder: 210, isSystemDefault: true },
-    // Official Duties (3)
-    { categoryId: 'duty_official', groupType: 'duty', name: 'ไปราชการ', shortLabel: 'ไปราชการ', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-official', isActive: true, sortOrder: 310, isSystemDefault: true },
-    { categoryId: 'duty_meeting', groupType: 'duty', name: 'ประชุม / สัมมนา', shortLabel: 'ประชุม', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-meeting', isActive: true, sortOrder: 320, isSystemDefault: true },
-    { categoryId: 'duty_training', groupType: 'duty', name: 'อบรม / ดูงาน', shortLabel: 'อบรม', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-training', isActive: true, sortOrder: 330, isSystemDefault: true },
+    // Global Shifts (3)
+    { categoryId: 'shift_morning_blood', groupType: 'shift', name: 'เจาะเลือดเช้า', shortLabel: 'เจาะเลือด', timeRange: '07:00–08:00', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-morning', isActive: true, sortOrder: 10, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'shift_afternoon', groupType: 'shift', name: 'เวรบ่าย', shortLabel: 'เวรบ่าย', timeRange: '16:00–24:00', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-afternoon', isActive: true, sortOrder: 20, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'shift_holiday_full', groupType: 'shift', name: 'เวรเช้า-บ่าย วันหยุดราชการและนักขัตฤกษ์', shortLabel: 'เวรวันหยุด', timeRange: '08:00–24:00', dayRule: 'holiday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-holiday', isActive: true, sortOrder: 30, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    // Per-Department Showcase for ANATPATH: disable morning blood draw + add custom tissue-prep shift
+    { categoryId: 'shift_morning_blood__dept_anatpath', groupType: 'shift', name: 'เจาะเลือดเช้า', shortLabel: 'เจาะเลือด', timeRange: '07:00–08:00', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-morning', isActive: false, sortOrder: 10, isSystemDefault: true, departmentId: 'dept_anatpath', baseCategoryId: 'shift_morning_blood' },
+    { categoryId: 'shift_anat_gross', groupType: 'shift', name: 'เวรเตรียมชิ้นเนื้อด่วน', shortLabel: 'ชิ้นเนื้อด่วน', timeRange: '16:30–20:30', dayRule: 'workday', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'shift-custom', isActive: true, sortOrder: 35, isSystemDefault: false, departmentId: 'dept_anatpath', baseCategoryId: '' },
+    // Global Leaves (11)
+    { categoryId: 'leave_sick', groupType: 'leave', name: 'ลาป่วย', shortLabel: 'ป่วย', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-sick', isActive: true, sortOrder: 110, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_personal', groupType: 'leave', name: 'ลากิจส่วนตัว', shortLabel: 'กิจ', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-personal', isActive: true, sortOrder: 120, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_annual', groupType: 'leave', name: 'ลาพักผ่อน', shortLabel: 'พักผ่อน', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: true, colorToken: 'leave-annual', isActive: true, sortOrder: 130, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_paternity', groupType: 'leave', name: 'ลาไปช่วยเหลือภริยาที่คลอดบุตร', shortLabel: 'ช่วยคลอด', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: false, consumesQuota: true, colorToken: 'leave-paternity', isActive: true, sortOrder: 140, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_maternity', groupType: 'leave', name: 'ลาคลอดบุตร', shortLabel: 'ลาคลอด', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-maternity', isActive: true, sortOrder: 150, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_ordain_hajj', groupType: 'leave', name: 'ลาอุปสมบท หรือลาไปประกอบพิธีฮัจย์', shortLabel: 'อุปสมบท/ฮัจย์', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-ordain', isActive: true, sortOrder: 160, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_military', groupType: 'leave', name: 'ลาเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล', shortLabel: 'ตรวจเลือก', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-military', isActive: true, sortOrder: 170, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_study', groupType: 'leave', name: 'ลาไปศึกษา ฝึกอบรม ปฏิบัติการวิจัย หรือดูงาน', shortLabel: 'ลาศึกษา', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-study', isActive: true, sortOrder: 180, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_intl_org', groupType: 'leave', name: 'ลาไปปฏิบัติงานในองค์การระหว่างประเทศ', shortLabel: 'องค์การฯ', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-intl', isActive: true, sortOrder: 190, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_spouse', groupType: 'leave', name: 'ลาติดตามคู่สมรส', shortLabel: 'ติดตามคู่สมรส', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-spouse', isActive: true, sortOrder: 200, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'leave_rehab', groupType: 'leave', name: 'ลาไปฟื้นฟูสมรรถภาพด้านอาชีพ', shortLabel: 'ฟื้นฟูอาชีพ', timeRange: '', dayRule: 'all', countsHolidays: true, allowHalfDay: false, consumesQuota: false, colorToken: 'leave-rehab', isActive: true, sortOrder: 210, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    // Global Official Duties (3)
+    { categoryId: 'duty_official', groupType: 'duty', name: 'ไปราชการ', shortLabel: 'ไปราชการ', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-official', isActive: true, sortOrder: 310, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'duty_meeting', groupType: 'duty', name: 'ประชุม / สัมมนา', shortLabel: 'ประชุม', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-meeting', isActive: true, sortOrder: 320, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
+    { categoryId: 'duty_training', groupType: 'duty', name: 'อบรม / ดูงาน', shortLabel: 'อบรม', timeRange: '', dayRule: 'all', countsHolidays: false, allowHalfDay: true, consumesQuota: false, colorToken: 'duty-training', isActive: true, sortOrder: 330, isSystemDefault: true, departmentId: '', baseCategoryId: '' },
   ];
 }
 
 function makeSeedDb() {
   const now = '2027-01-02T08:00:00.000Z';
   const departments = [
-    { departmentId: 'dept_chem', name: 'กลุ่มงานเคมีคลินิก', code: 'CHEM', isActive: true, quotaConfigured: true, sortOrder: 1, createdAt: now },
-    { departmentId: 'dept_micro', name: 'กลุ่มงานจุลชีววิทยา', code: 'MICRO', isActive: true, quotaConfigured: true, sortOrder: 2, createdAt: now },
+    { departmentId: 'dept_clinpath', name: 'กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์', code: 'CLINPATH', isActive: true, quotaConfigured: true, sortOrder: 1, createdAt: now },
+    { departmentId: 'dept_anatpath', name: 'กลุ่มงานพยาธิวิทยากายวิภาค', code: 'ANATPATH', isActive: true, quotaConfigured: true, sortOrder: 2, createdAt: now },
   ];
 
   const users = [
-    // CHEM (10 active + 1 pending)
-    { userId: 'u_admin', username: 'admin', password: 'password123', fullName: 'ทนพ. ธนกร ศิริวัฒน์', nickname: 'พี่ต้น', email: mkEmail('admin'), departmentId: 'dept_chem', position: 'หัวหน้ากลุ่มงานเทคนิคการแพทย์ (ผู้ดูแลระบบ)', role: 'admin', status: 'active', countsInHeadcount: false, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'system' },
-    { userId: 'u_head_chem', username: 'head_chem', password: 'password123', fullName: 'ทนพญ. ปวีณา อรุณรุ่ง', nickname: 'พี่ปุ้ย', email: mkEmail('head.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ชำนาญการ (หัวหน้าหน่วยเคมี)', role: 'head', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_01', username: 'staff_chem', password: 'password123', fullName: 'ทนพ. กิตติภพ จันทร์เพ็ญ', nickname: 'บาส', email: mkEmail('bas.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_02', username: 'ploy_chem', password: 'password123', fullName: 'ทนพญ. พิมพ์ชนก รัตนมณี', nickname: 'พลอย', email: mkEmail('ploy.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_03', username: 'oat_chem', password: 'password123', fullName: 'ทนพ. ณัฐพล สุขสวัสดิ์', nickname: 'โอ๊ต', email: mkEmail('oat.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_04', username: 'mint_chem', password: 'password123', fullName: 'ทนพญ. ชนิดาภา เกษมสุข', nickname: 'มิ้นท์', email: mkEmail('mint.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_05', username: 'frame_chem', password: 'password123', fullName: 'นาย พีรพัฒน์ วรรณศิลป์', nickname: 'เฟรม', email: mkEmail('frame.chem'), departmentId: 'dept_chem', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_06', username: 'beam_chem', password: 'password123', fullName: 'ทนพญ. วรัญญา ทองคำ', nickname: 'บีม', email: mkEmail('beam.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_07', username: 'golf_chem', password: 'password123', fullName: 'นาย อภิสิทธิ์ บุญเรือง', nickname: 'กอล์ฟ', email: mkEmail('golf.chem'), departmentId: 'dept_chem', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_08', username: 'may_chem', password: 'password123', fullName: 'ทนพญ. สุพิชชา ใจดี', nickname: 'เมย์', email: mkEmail('may.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_chem_pending', username: 'new_lab', password: 'password123', fullName: 'ทนพ. ศุภกร อินทร์แก้ว', nickname: 'ไนซ์', email: mkEmail('nice.chem'), departmentId: 'dept_chem', position: 'นักเทคนิคการแพทย์ปฏิบัติการ (บรรจุใหม่)', role: 'staff', status: 'pending', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: '' },
+    // CLINPATH (10 active + 1 pending)
+    { userId: 'u_admin', username: 'admin', password: 'password123', fullName: 'ทนพ. ธนกร ศิริวัฒน์', nickname: 'พี่ต้น', email: mkEmail('admin'), departmentId: 'dept_clinpath', position: 'หัวหน้ากลุ่มงานเทคนิคการแพทย์ (ผู้ดูแลระบบ)', role: 'admin', status: 'active', countsInHeadcount: false, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'system' },
+    { userId: 'u_head_clinpath', username: 'head_clinpath', password: 'password123', fullName: 'ทนพญ. ปวีณา อรุณรุ่ง', nickname: 'พี่ปุ้ย', email: mkEmail('head.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ชำนาญการ (หัวหน้าพยาธิคลินิก)', role: 'head', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_01', username: 'staff_clinpath', password: 'password123', fullName: 'ทนพ. กิตติภพ จันทร์เพ็ญ', nickname: 'บาส', email: mkEmail('bas.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_02', username: 'ploy_clinpath', password: 'password123', fullName: 'ทนพญ. พิมพ์ชนก รัตนมณี', nickname: 'พลอย', email: mkEmail('ploy.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_03', username: 'oat_clinpath', password: 'password123', fullName: 'ทนพ. ณัฐพล สุขสวัสดิ์', nickname: 'โอ๊ต', email: mkEmail('oat.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_04', username: 'mint_clinpath', password: 'password123', fullName: 'ทนพญ. ชนิดาภา เกษมสุข', nickname: 'มิ้นท์', email: mkEmail('mint.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: true, avatarVersion: 1, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_05', username: 'frame_clinpath', password: 'password123', fullName: 'นาย พีรพัฒน์ วรรณศิลป์', nickname: 'เฟรม', email: mkEmail('frame.clinpath'), departmentId: 'dept_clinpath', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_06', username: 'beam_clinpath', password: 'password123', fullName: 'ทนพญ. วรัญญา ทองคำ', nickname: 'บีม', email: mkEmail('beam.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_07', username: 'golf_clinpath', password: 'password123', fullName: 'นาย อภิสิทธิ์ บุญเรือง', nickname: 'กอล์ฟ', email: mkEmail('golf.clinpath'), departmentId: 'dept_clinpath', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_08', username: 'may_clinpath', password: 'password123', fullName: 'ทนพญ. สุพิชชา ใจดี', nickname: 'เมย์', email: mkEmail('may.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_clinpath_pending', username: 'new_lab', password: 'password123', fullName: 'ทนพ. ศุภกร อินทร์แก้ว', nickname: 'ไนซ์', email: mkEmail('nice.clinpath'), departmentId: 'dept_clinpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ (บรรจุใหม่)', role: 'staff', status: 'pending', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: '' },
 
-    // MICRO (10 active)
-    { userId: 'u_head_micro', username: 'head_micro', password: 'password123', fullName: 'ทนพญ. ดารารัตน์ แสงทอง', nickname: 'พี่ดา', email: mkEmail('head.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ชำนาญการ (หัวหน้าหน่วยจุลชีวฯ)', role: 'head', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_01', username: 'arm_micro', password: 'password123', fullName: 'ทนพ. ภาณุพงศ์ เลิศล้ำ', nickname: 'อาร์ม', email: mkEmail('arm.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_02', username: 'fern_micro', password: 'password123', fullName: 'ทนพญ. ภัทรวดี มณีรัตน์', nickname: 'เฟิร์น', email: mkEmail('fern.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_03', username: 'bank_micro', password: 'password123', fullName: 'ทนพ. พงศกร วัฒนากูล', nickname: 'แบงค์', email: mkEmail('bank.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_04', username: 'bow_micro', password: 'password123', fullName: 'ทนพญ. กนกพร พูลทรัพย์', nickname: 'โบว์', email: mkEmail('bow.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_05', username: 'top_micro', password: 'password123', fullName: 'นาย วรวุฒิ เจริญผล', nickname: 'ท็อป', email: mkEmail('top.micro'), departmentId: 'dept_micro', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_06', username: 'nook_micro', password: 'password123', fullName: 'ทนพญ. ปณิดา โชติช่วง', nickname: 'นุ๊ก', email: mkEmail('nook.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_07', username: 'ice_micro', password: 'password123', fullName: 'ทนพ. ธีรภัทร พิทักษ์วงศ์', nickname: 'ไอซ์', email: mkEmail('ice.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_08', username: 'pear_micro', password: 'password123', fullName: 'ทนพญ. แพรวา นาคประเสริฐ', nickname: 'แพร', email: mkEmail('pear.micro'), departmentId: 'dept_micro', position: 'นักเทคนิคการแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
-    { userId: 'u_micro_09', username: 'job_micro', password: 'password123', fullName: 'นาย อนุชา รุ่งโรจน์', nickname: 'จ๊อบ', email: mkEmail('job.micro'), departmentId: 'dept_micro', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    // ANATPATH (10 active)
+    { userId: 'u_head_anatpath', username: 'head_anatpath', password: 'password123', fullName: 'ทนพญ. ดารารัตน์ แสงทอง', nickname: 'พี่ดา', email: mkEmail('head.anatpath'), departmentId: 'dept_anatpath', position: 'นักวิทยาศาสตร์การแพทย์ชำนาญการ (หัวหน้าพยาธิกายวิภาค)', role: 'head', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_01', username: 'arm_anatpath', password: 'password123', fullName: 'ทนพ. ภาณุพงศ์ เลิศล้ำ', nickname: 'อาร์ม', email: mkEmail('arm.anatpath'), departmentId: 'dept_anatpath', position: 'นักวิทยาศาสตร์การแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_02', username: 'fern_anatpath', password: 'password123', fullName: 'ทนพญ. ภัทรวดี มณีรัตน์', nickname: 'เฟิร์น', email: mkEmail('fern.anatpath'), departmentId: 'dept_anatpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_03', username: 'bank_anatpath', password: 'password123', fullName: 'ทนพ. พงศกร วัฒนากูล', nickname: 'แบงค์', email: mkEmail('bank.anatpath'), departmentId: 'dept_anatpath', position: 'นักวิทยาศาสตร์การแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_04', username: 'bow_anatpath', password: 'password123', fullName: 'ทนพญ. กนกพร พูลทรัพย์', nickname: 'โบว์', email: mkEmail('bow.anatpath'), departmentId: 'dept_anatpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_05', username: 'top_anatpath', password: 'password123', fullName: 'นาย วรวุฒิ เจริญผล', nickname: 'ท็อป', email: mkEmail('top.anatpath'), departmentId: 'dept_anatpath', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_06', username: 'nook_anatpath', password: 'password123', fullName: 'ทนพญ. ปณิดา โชติช่วง', nickname: 'นุ๊ก', email: mkEmail('nook.anatpath'), departmentId: 'dept_anatpath', position: 'นักวิทยาศาสตร์การแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_07', username: 'ice_anatpath', password: 'password123', fullName: 'ทนพ. ธีรภัทร พิทักษ์วงศ์', nickname: 'ไอซ์', email: mkEmail('ice.anatpath'), departmentId: 'dept_anatpath', position: 'นักเทคนิคการแพทย์ปฏิบัติการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_08', username: 'pear_anatpath', password: 'password123', fullName: 'ทนพญ. แพรวา นาคประเสริฐ', nickname: 'แพร', email: mkEmail('pear.anatpath'), departmentId: 'dept_anatpath', position: 'นักวิทยาศาสตร์การแพทย์ชำนาญการ', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
+    { userId: 'u_anatpath_09', username: 'job_anatpath', password: 'password123', fullName: 'นาย อนุชา รุ่งโรจน์', nickname: 'จ๊อบ', email: mkEmail('job.anatpath'), departmentId: 'dept_anatpath', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', status: 'active', countsInHeadcount: true, hasAvatar: false, avatarVersion: 0, tokenVersion: 1, createdAt: now, updatedAt: now, approvedBy: 'u_admin' },
   ];
 
   const quotas = [
-    { quotaId: 'q_chem_leave', departmentId: 'dept_chem', scopeKey: LEAVE_POOL, specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_chem_sm', departmentId: 'dept_chem', scopeKey: 'shift_morning_blood', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_chem_sa', departmentId: 'dept_chem', scopeKey: 'shift_afternoon', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_chem_sh', departmentId: 'dept_chem', scopeKey: 'shift_holiday_full', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_chem_ovr1', departmentId: 'dept_chem', scopeKey: LEAVE_POOL, specificDate: '2027-01-15', dailyLimit: 3, reason: 'หลังตรวจรับรองคุณภาพ HA ขยายโควต้าลาเพิ่ม', updatedBy: 'u_head_chem', updatedAt: now },
+    { quotaId: 'q_clinpath_leave', departmentId: 'dept_clinpath', scopeKey: LEAVE_POOL, specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_clinpath_sm', departmentId: 'dept_clinpath', scopeKey: 'shift_morning_blood', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_clinpath_sa', departmentId: 'dept_clinpath', scopeKey: 'shift_afternoon', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_clinpath_sh', departmentId: 'dept_clinpath', scopeKey: 'shift_holiday_full', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_clinpath_ovr1', departmentId: 'dept_clinpath', scopeKey: LEAVE_POOL, specificDate: '2027-01-15', dailyLimit: 3, reason: 'หลังตรวจรับรองคุณภาพ HA ขยายโควต้าลาเพิ่ม', updatedBy: 'u_head_clinpath', updatedAt: now },
 
-    { quotaId: 'q_micro_leave', departmentId: 'dept_micro', scopeKey: LEAVE_POOL, specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_micro_sm', departmentId: 'dept_micro', scopeKey: 'shift_morning_blood', specificDate: '', dailyLimit: 1, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_micro_sa', departmentId: 'dept_micro', scopeKey: 'shift_afternoon', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
-    { quotaId: 'q_micro_sh', departmentId: 'dept_micro', scopeKey: 'shift_holiday_full', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_anatpath_leave', departmentId: 'dept_anatpath', scopeKey: LEAVE_POOL, specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_anatpath_sa', departmentId: 'dept_anatpath', scopeKey: 'shift_afternoon', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_anatpath_sh', departmentId: 'dept_anatpath', scopeKey: 'shift_holiday_full', specificDate: '', dailyLimit: 2, reason: '', updatedBy: 'u_admin', updatedAt: now },
+    { quotaId: 'q_anatpath_ag', departmentId: 'dept_anatpath', scopeKey: 'shift_anat_gross', specificDate: '', dailyLimit: 1, reason: '', updatedBy: 'u_admin', updatedAt: now },
   ];
 
   const holidays = [
@@ -156,61 +179,61 @@ function makeSeedDb() {
   // Rich Jan–Mar 2027 (พ.ศ. 2570) Seed Bookings
   const rawBookings = [
     // Jan 5 (Tue): 2 Confirmed Leaves + 1 Standby Leave + 1 Duty + Morning/Afternoon Shifts
-    ['bk_001', 'grp_01', 'dept_chem', 'u_chem_01', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:01:00.000Z', 'พาครอบครัวทำธุระต่างจังหวัด'],
-    ['bk_002', 'grp_02', 'dept_chem', 'u_chem_02', 'leave', 'leave_personal', '2027-01-05', 'am', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T08:15:00.000Z', 'ติดต่อธนาคารช่วงเช้า'],
-    ['bk_003', 'grp_03', 'dept_chem', 'u_chem_03', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-02T09:30:00.000Z', 'ต่อคิวสำรองลาพักผ่อน'],
-    ['bk_004', 'grp_04', 'dept_chem', 'u_head_chem', 'duty', 'duty_meeting', '2027-01-05', 'pm', 0.5, '', 'confirmed', 1, '2027-01-02T08:40:00.000Z', 'ประชุมคณะกรรมการคุณภาพห้องแล็บ'],
-    ['bk_005', 'grp_05', 'dept_chem', 'u_chem_04', 'shift', 'shift_morning_blood', '2027-01-05', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-02T08:05:00.000Z', ''],
-    ['bk_006', 'grp_06', 'dept_chem', 'u_chem_05', 'shift', 'shift_morning_blood', '2027-01-05', 'full', 1, 'shift_morning_blood', 'confirmed', 2, '2027-01-02T08:06:00.000Z', ''],
-    ['bk_007', 'grp_07', 'dept_chem', 'u_chem_06', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:10:00.000Z', ''],
-    ['bk_008', 'grp_08', 'dept_chem', 'u_chem_07', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 2, '2027-01-02T08:11:00.000Z', ''],
+    ['bk_001', 'grp_01', 'dept_clinpath', 'u_clinpath_01', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:01:00.000Z', 'พาครอบครัวทำธุระต่างจังหวัด'],
+    ['bk_002', 'grp_02', 'dept_clinpath', 'u_clinpath_02', 'leave', 'leave_personal', '2027-01-05', 'am', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T08:15:00.000Z', 'ติดต่อธนาคารช่วงเช้า'],
+    ['bk_003', 'grp_03', 'dept_clinpath', 'u_clinpath_03', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-02T09:30:00.000Z', 'ต่อคิวสำรองลาพักผ่อน'],
+    ['bk_004', 'grp_04', 'dept_clinpath', 'u_head_clinpath', 'duty', 'duty_meeting', '2027-01-05', 'pm', 0.5, '', 'confirmed', 1, '2027-01-02T08:40:00.000Z', 'ประชุมคณะกรรมการคุณภาพห้องแล็บ'],
+    ['bk_005', 'grp_05', 'dept_clinpath', 'u_clinpath_04', 'shift', 'shift_morning_blood', '2027-01-05', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-02T08:05:00.000Z', ''],
+    ['bk_006', 'grp_06', 'dept_clinpath', 'u_clinpath_05', 'shift', 'shift_morning_blood', '2027-01-05', 'full', 1, 'shift_morning_blood', 'confirmed', 2, '2027-01-02T08:06:00.000Z', ''],
+    ['bk_007', 'grp_07', 'dept_clinpath', 'u_clinpath_06', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:10:00.000Z', ''],
+    ['bk_008', 'grp_08', 'dept_clinpath', 'u_clinpath_07', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 2, '2027-01-02T08:11:00.000Z', ''],
 
     // Jan 6 (Wed): Multi-day annual continuation + Sick leave + Shifts
-    ['bk_009', 'grp_01', 'dept_chem', 'u_chem_01', 'leave', 'leave_annual', '2027-01-06', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:01:00.000Z', 'พาครอบครัวทำธุระต่างจังหวัด'],
-    ['bk_010', 'grp_09', 'dept_chem', 'u_chem_08', 'leave', 'leave_sick', '2027-01-06', 'pm', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T10:00:00.000Z', 'พบแพทย์ตามนัด'],
-    ['bk_011', 'grp_10', 'dept_chem', 'u_chem_02', 'shift', 'shift_morning_blood', '2027-01-06', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-02T08:20:00.000Z', ''],
-    ['bk_012', 'grp_11', 'dept_chem', 'u_chem_03', 'shift', 'shift_afternoon', '2027-01-06', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:25:00.000Z', ''],
+    ['bk_009', 'grp_01', 'dept_clinpath', 'u_clinpath_01', 'leave', 'leave_annual', '2027-01-06', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:01:00.000Z', 'พาครอบครัวทำธุระต่างจังหวัด'],
+    ['bk_010', 'grp_09', 'dept_clinpath', 'u_clinpath_08', 'leave', 'leave_sick', '2027-01-06', 'pm', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T10:00:00.000Z', 'พบแพทย์ตามนัด'],
+    ['bk_011', 'grp_10', 'dept_clinpath', 'u_clinpath_02', 'shift', 'shift_morning_blood', '2027-01-06', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-02T08:20:00.000Z', ''],
+    ['bk_012', 'grp_11', 'dept_clinpath', 'u_clinpath_03', 'shift', 'shift_afternoon', '2027-01-06', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:25:00.000Z', ''],
 
     // Jan 9 (Sat) & Jan 10 (Sun): Holiday full shifts
-    ['bk_013', 'grp_12', 'dept_chem', 'u_chem_04', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:30:00.000Z', ''],
-    ['bk_014', 'grp_13', 'dept_chem', 'u_chem_05', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 2, '2027-01-02T08:31:00.000Z', ''],
-    ['bk_015', 'grp_14', 'dept_chem', 'u_chem_06', 'shift', 'shift_holiday_full', '2027-01-10', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:35:00.000Z', ''],
+    ['bk_013', 'grp_12', 'dept_clinpath', 'u_clinpath_04', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:30:00.000Z', ''],
+    ['bk_014', 'grp_13', 'dept_clinpath', 'u_clinpath_05', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 2, '2027-01-02T08:31:00.000Z', ''],
+    ['bk_015', 'grp_14', 'dept_clinpath', 'u_clinpath_06', 'shift', 'shift_holiday_full', '2027-01-10', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:35:00.000Z', ''],
 
     // Jan 12 (Tue): Official Training Duty + Shift
-    ['bk_016', 'grp_15', 'dept_chem', 'u_chem_02', 'duty', 'duty_training', '2027-01-12', 'full', 1, '', 'confirmed', 1, '2027-01-03T07:30:00.000Z', 'อบรมเครื่องวิเคราะห์อัตโนมัติประจำปี'],
-    ['bk_017', 'grp_16', 'dept_chem', 'u_chem_01', 'shift', 'shift_morning_blood', '2027-01-12', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-03T08:00:00.000Z', ''],
-    ['bk_018', 'grp_17', 'dept_chem', 'u_chem_08', 'shift', 'shift_afternoon', '2027-01-12', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-03T08:02:00.000Z', ''],
+    ['bk_016', 'grp_15', 'dept_clinpath', 'u_clinpath_02', 'duty', 'duty_training', '2027-01-12', 'full', 1, '', 'confirmed', 1, '2027-01-03T07:30:00.000Z', 'อบรมเครื่องวิเคราะห์อัตโนมัติประจำปี'],
+    ['bk_017', 'grp_16', 'dept_clinpath', 'u_clinpath_01', 'shift', 'shift_morning_blood', '2027-01-12', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-03T08:00:00.000Z', ''],
+    ['bk_018', 'grp_17', 'dept_clinpath', 'u_clinpath_08', 'shift', 'shift_afternoon', '2027-01-12', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-03T08:02:00.000Z', ''],
 
     // Jan 15 (Fri): SpecificDate Quota Override = 3 (3 confirmed leaves!)
-    ['bk_019', 'grp_18', 'dept_chem', 'u_chem_03', 'leave', 'leave_annual', '2027-01-15', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-03T09:00:00.000Z', ''],
-    ['bk_020', 'grp_19', 'dept_chem', 'u_chem_04', 'leave', 'leave_personal', '2027-01-15', 'full', 1, LEAVE_POOL, 'confirmed', 2, '2027-01-03T09:10:00.000Z', ''],
-    ['bk_021', 'grp_20', 'dept_chem', 'u_chem_07', 'leave', 'leave_annual', '2027-01-15', 'am', 0.5, LEAVE_POOL, 'confirmed', 3, '2027-01-03T09:20:00.000Z', 'โควต้าวันพิเศษ 3 คน'],
-    ['bk_022', 'grp_21', 'dept_chem', 'u_chem_01', 'shift', 'shift_afternoon', '2027-01-15', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-03T09:30:00.000Z', ''],
+    ['bk_019', 'grp_18', 'dept_clinpath', 'u_clinpath_03', 'leave', 'leave_annual', '2027-01-15', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-03T09:00:00.000Z', ''],
+    ['bk_020', 'grp_19', 'dept_clinpath', 'u_clinpath_04', 'leave', 'leave_personal', '2027-01-15', 'full', 1, LEAVE_POOL, 'confirmed', 2, '2027-01-03T09:10:00.000Z', ''],
+    ['bk_021', 'grp_20', 'dept_clinpath', 'u_clinpath_07', 'leave', 'leave_annual', '2027-01-15', 'am', 0.5, LEAVE_POOL, 'confirmed', 3, '2027-01-03T09:20:00.000Z', 'โควต้าวันพิเศษ 3 คน'],
+    ['bk_022', 'grp_21', 'dept_clinpath', 'u_clinpath_01', 'shift', 'shift_afternoon', '2027-01-15', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-03T09:30:00.000Z', ''],
 
     // Jan 20 (Wed): Duty Official + Leave + Standby
-    ['bk_023', 'grp_22', 'dept_chem', 'u_chem_05', 'leave', 'leave_annual', '2027-01-20', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-04T08:00:00.000Z', ''],
-    ['bk_024', 'grp_23', 'dept_chem', 'u_chem_06', 'leave', 'leave_annual', '2027-01-20', 'full', 1, LEAVE_POOL, 'confirmed', 2, '2027-01-04T08:05:00.000Z', ''],
-    ['bk_025', 'grp_24', 'dept_chem', 'u_chem_01', 'leave', 'leave_personal', '2027-01-20', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-04T08:15:00.000Z', 'รอคิวสำรอง'],
-    ['bk_026', 'grp_25', 'dept_chem', 'u_head_chem', 'duty', 'duty_official', '2027-01-20', 'full', 1, '', 'confirmed', 1, '2027-01-04T08:20:00.000Z', 'ตรวจเยี่ยมเครือข่าย รพ.สต.'],
+    ['bk_023', 'grp_22', 'dept_clinpath', 'u_clinpath_05', 'leave', 'leave_annual', '2027-01-20', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-04T08:00:00.000Z', ''],
+    ['bk_024', 'grp_23', 'dept_clinpath', 'u_clinpath_06', 'leave', 'leave_annual', '2027-01-20', 'full', 1, LEAVE_POOL, 'confirmed', 2, '2027-01-04T08:05:00.000Z', ''],
+    ['bk_025', 'grp_24', 'dept_clinpath', 'u_clinpath_01', 'leave', 'leave_personal', '2027-01-20', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-04T08:15:00.000Z', 'รอคิวสำรอง'],
+    ['bk_026', 'grp_25', 'dept_clinpath', 'u_head_clinpath', 'duty', 'duty_official', '2027-01-20', 'full', 1, '', 'confirmed', 1, '2027-01-04T08:20:00.000Z', 'ตรวจเยี่ยมเครือข่าย รพ.สต.'],
 
-    // Feb 2027 (CHEM)
-    ['bk_027', 'grp_26', 'dept_chem', 'u_chem_01', 'leave', 'leave_annual', '2027-02-10', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-10T08:00:00.000Z', ''],
-    ['bk_028', 'grp_27', 'dept_chem', 'u_chem_02', 'shift', 'shift_morning_blood', '2027-02-10', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-10T08:05:00.000Z', ''],
-    ['bk_029', 'grp_28', 'dept_chem', 'u_chem_04', 'shift', 'shift_holiday_full', '2027-02-22', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-12T08:00:00.000Z', 'เวรวันหยุดชดเชยมาฆบูชา'],
+    // Feb 2027 (CLINPATH)
+    ['bk_027', 'grp_26', 'dept_clinpath', 'u_clinpath_01', 'leave', 'leave_annual', '2027-02-10', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-10T08:00:00.000Z', ''],
+    ['bk_028', 'grp_27', 'dept_clinpath', 'u_clinpath_02', 'shift', 'shift_morning_blood', '2027-02-10', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-10T08:05:00.000Z', ''],
+    ['bk_029', 'grp_28', 'dept_clinpath', 'u_clinpath_04', 'shift', 'shift_holiday_full', '2027-02-22', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-12T08:00:00.000Z', 'เวรวันหยุดชดเชยมาฆบูชา'],
 
-    // Mar 2027 (CHEM)
-    ['bk_030', 'grp_29', 'dept_chem', 'u_chem_08', 'duty', 'duty_training', '2027-03-04', 'full', 1, '', 'confirmed', 1, '2027-02-01T09:00:00.000Z', 'อบรมวิชาการเทคนิคการแพทย์'],
-    ['bk_031', 'grp_30', 'dept_chem', 'u_chem_01', 'shift', 'shift_afternoon', '2027-03-04', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-02-01T09:15:00.000Z', ''],
+    // Mar 2027 (CLINPATH)
+    ['bk_030', 'grp_29', 'dept_clinpath', 'u_clinpath_08', 'duty', 'duty_training', '2027-03-04', 'full', 1, '', 'confirmed', 1, '2027-02-01T09:00:00.000Z', 'อบรมวิชาการเทคนิคการแพทย์'],
+    ['bk_031', 'grp_30', 'dept_clinpath', 'u_clinpath_01', 'shift', 'shift_afternoon', '2027-03-04', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-02-01T09:15:00.000Z', ''],
 
-    // Jan–Feb 2027 (MICRO)
-    ['bk_m01', 'grp_m1', 'dept_micro', 'u_micro_01', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:00:00.000Z', ''],
-    ['bk_m02', 'grp_m2', 'dept_micro', 'u_micro_02', 'leave', 'leave_sick', '2027-01-05', 'am', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T08:10:00.000Z', ''],
-    ['bk_m03', 'grp_m3', 'dept_micro', 'u_micro_03', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-02T08:25:00.000Z', ''],
-    ['bk_m04', 'grp_m4', 'dept_micro', 'u_head_micro', 'duty', 'duty_official', '2027-01-05', 'full', 1, '', 'confirmed', 1, '2027-01-02T08:30:00.000Z', 'ประชุมเครือข่ายเชื้อดื้อยา AMR'],
-    ['bk_m05', 'grp_m5', 'dept_micro', 'u_micro_04', 'shift', 'shift_morning_blood', '2027-01-05', 'full', 1, 'shift_morning_blood', 'confirmed', 1, '2027-01-02T08:05:00.000Z', ''],
-    ['bk_m06', 'grp_m6', 'dept_micro', 'u_micro_05', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:07:00.000Z', ''],
-    ['bk_m07', 'grp_m7', 'dept_micro', 'u_micro_06', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:12:00.000Z', ''],
-    ['bk_m08', 'grp_m8', 'dept_micro', 'u_micro_07', 'leave', 'leave_annual', '2027-02-11', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-15T08:00:00.000Z', ''],
+    // Jan–Feb 2027 (ANATPATH — showcases custom shift_anat_gross!)
+    ['bk_a01', 'grp_a1', 'dept_anatpath', 'u_anatpath_01', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-02T08:00:00.000Z', ''],
+    ['bk_a02', 'grp_a2', 'dept_anatpath', 'u_anatpath_02', 'leave', 'leave_sick', '2027-01-05', 'am', 0.5, LEAVE_POOL, 'confirmed', 2, '2027-01-02T08:10:00.000Z', ''],
+    ['bk_a03', 'grp_a3', 'dept_anatpath', 'u_anatpath_03', 'leave', 'leave_annual', '2027-01-05', 'full', 1, LEAVE_POOL, 'standby', 1, '2027-01-02T08:25:00.000Z', ''],
+    ['bk_a04', 'grp_a4', 'dept_anatpath', 'u_head_anatpath', 'duty', 'duty_official', '2027-01-05', 'full', 1, '', 'confirmed', 1, '2027-01-02T08:30:00.000Z', 'ประชุมเครือข่ายพยาธิวิทยาเขตสุขภาพ'],
+    ['bk_a05', 'grp_a5', 'dept_anatpath', 'u_anatpath_04', 'shift', 'shift_anat_gross', '2027-01-05', 'full', 1, 'shift_anat_gross', 'confirmed', 1, '2027-01-02T08:05:00.000Z', 'เตรียมชิ้นเนื้อด่วน'],
+    ['bk_a06', 'grp_a6', 'dept_anatpath', 'u_anatpath_05', 'shift', 'shift_afternoon', '2027-01-05', 'full', 1, 'shift_afternoon', 'confirmed', 1, '2027-01-02T08:07:00.000Z', ''],
+    ['bk_a07', 'grp_a7', 'dept_anatpath', 'u_anatpath_06', 'shift', 'shift_holiday_full', '2027-01-09', 'full', 1, 'shift_holiday_full', 'confirmed', 1, '2027-01-02T08:12:00.000Z', ''],
+    ['bk_a08', 'grp_a8', 'dept_anatpath', 'u_anatpath_07', 'leave', 'leave_annual', '2027-02-11', 'full', 1, LEAVE_POOL, 'confirmed', 1, '2027-01-15T08:00:00.000Z', ''],
   ];
 
   const bookings = rawBookings.map((r) => ({
@@ -236,29 +259,29 @@ function makeSeedDb() {
   }));
 
   const notifications = [
-    { notifId: 'ntf_01', userId: 'u_admin', kind: 'new_registration', title: 'มีผู้สมัครสมาชิกใหม่รออนุมัติ', message: 'ทนพ. ศุภกร อินทร์แก้ว (ไนซ์) สมัครเข้าสังกัดกลุ่มงานเคมีคลินิก', refDate: '2027-01-02', isRead: false, createdAt: '2027-01-02T09:00:00.000Z' },
-    { notifId: 'ntf_02', userId: 'u_chem_01', kind: 'standby_promoted', title: 'ยินดีต้อนรับสู่ Wela โหมดทดลองใช้งาน', message: 'ลองยกเลิกคิวลาวันที่ 5 ม.ค. 2570 เพื่อดูระบบเลื่อนคิวสำรองอัตโนมัติ', refDate: '2027-01-05', isRead: false, createdAt: '2027-01-02T09:10:00.000Z' },
-    { notifId: 'ntf_03', userId: 'u_head_chem', kind: 'quota_changed', title: 'บันทึกโควต้าวันพิเศษ 15 ม.ค. 2570', message: 'ปรับโควต้าลาวันที่ 15 ม.ค. 2570 เป็น 3 คนเรียบร้อยแล้ว', refDate: '2027-01-15', isRead: false, createdAt: '2027-01-02T09:15:00.000Z' },
+    { notifId: 'ntf_01', userId: 'u_admin', kind: 'new_registration', title: 'มีผู้สมัครสมาชิกใหม่รออนุมัติ', message: 'ทนพ. ศุภกร อินทร์แก้ว (ไนซ์) สมัครเข้าสังกัดกลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์', refDate: '2027-01-02', isRead: false, createdAt: '2027-01-02T09:00:00.000Z' },
+    { notifId: 'ntf_02', userId: 'u_clinpath_01', kind: 'standby_promoted', title: 'ยินดีต้อนรับสู่ Wela โหมดทดลองใช้งาน', message: 'ลองยกเลิกคิวลาวันที่ 5 ม.ค. 2570 เพื่อดูระบบเลื่อนคิวสำรองอัตโนมัติ', refDate: '2027-01-05', isRead: false, createdAt: '2027-01-02T09:10:00.000Z' },
+    { notifId: 'ntf_03', userId: 'u_head_clinpath', kind: 'quota_changed', title: 'บันทึกโควต้าวันพิเศษ 15 ม.ค. 2570', message: 'ปรับโควต้าลาวันที่ 15 ม.ค. 2570 เป็น 3 คนเรียบร้อยแล้ว', refDate: '2027-01-15', isRead: false, createdAt: '2027-01-02T09:15:00.000Z' },
   ];
 
   const auditLogs = [
-    { logId: 'log_01', timestamp: '2027-01-02T08:00:00.000Z', actorUserId: 'u_admin', actorName: 'พี่ต้น', targetUserId: 'u_admin', targetName: 'พี่ต้น', departmentId: 'dept_chem', actionType: 'org_setup', summary: 'ตั้งค่าองค์กรเริ่มต้น กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลตัวอย่าง', meta: {} },
-    { logId: 'log_02', timestamp: '2027-01-02T08:01:00.000Z', actorUserId: 'u_chem_01', actorName: 'บาส', targetUserId: 'u_chem_01', targetName: 'บาส', departmentId: 'dept_chem', actionType: 'create_booking', summary: 'บันทึก ลาพักผ่อน วันที่ 2027-01-05 ถึง 2027-01-06 (คิวหลัก #1)', meta: { bookingId: 'bk_001' } },
-    { logId: 'log_03', timestamp: '2027-01-02T08:40:00.000Z', actorUserId: 'u_head_chem', actorName: 'พี่ปุ้ย', targetUserId: 'u_head_chem', targetName: 'พี่ปุ้ย', departmentId: 'dept_chem', actionType: 'update_quota', summary: 'กำหนดโควต้าวันพิเศษ 2027-01-15 โควต้าลา = 3 คน', meta: { date: '2027-01-15', dailyLimit: 3 } },
+    { logId: 'log_01', timestamp: '2027-01-02T08:00:00.000Z', actorUserId: 'u_admin', actorName: 'พี่ต้น', targetUserId: 'u_admin', targetName: 'พี่ต้น', departmentId: 'dept_clinpath', actionType: 'org_setup', summary: 'ตั้งค่าองค์กรเริ่มต้น โรงพยาบาลตัวอย่าง (Demo Hospital)', meta: {} },
+    { logId: 'log_02', timestamp: '2027-01-02T08:01:00.000Z', actorUserId: 'u_clinpath_01', actorName: 'บาส', targetUserId: 'u_clinpath_01', targetName: 'บาส', departmentId: 'dept_clinpath', actionType: 'create_booking', summary: 'บันทึก ลาพักผ่อน วันที่ 2027-01-05 ถึง 2027-01-06 (คิวหลัก #1)', meta: { bookingId: 'bk_001' } },
+    { logId: 'log_03', timestamp: '2027-01-02T08:40:00.000Z', actorUserId: 'u_head_clinpath', actorName: 'พี่ปุ้ย', targetUserId: 'u_head_clinpath', targetName: 'พี่ปุ้ย', departmentId: 'dept_clinpath', actionType: 'update_quota', summary: 'กำหนดโควต้าวันพิเศษ 2027-01-15 โควต้าลา = 3 คน', meta: { date: '2027-01-15', dailyLimit: 3 } },
   ];
 
   const avatars = {
-    u_head_chem: {
+    u_head_clinpath: {
       dataUrl: makeDemoAvatarDataUrl({ bg: '#e3f2ef', shirt: '#2f8f83', skin: '#f3d1b8', hair: '#2e2b33', accent: '#625ca8', glasses: true }),
       version: 1,
       updatedAt: now,
     },
-    u_chem_01: {
+    u_clinpath_01: {
       dataUrl: makeDemoAvatarDataUrl({ bg: '#f8ebe3', shirt: '#3a7cb8', skin: '#ecc3a5', hair: '#24292e', accent: '#d97852', glasses: false }),
       version: 1,
       updatedAt: now,
     },
-    u_chem_04: {
+    u_clinpath_04: {
       dataUrl: makeDemoAvatarDataUrl({ bg: '#e8effa', shirt: '#499e8d', skin: '#f6d8c3', hair: '#423029', accent: '#3d82bd', glasses: false }),
       version: 1,
       updatedAt: now,
@@ -266,9 +289,10 @@ function makeSeedDb() {
   };
 
   return {
+    schemaVersion: SCHEMA_VERSION,
     orgBootstrapped: true,
     settings: {
-      orgName: 'กลุ่มงานเทคนิคการแพทย์ · รพ.ศิลาดล (Demo)',
+      orgName: 'โรงพยาบาลตัวอย่าง (Demo Hospital)',
       emailNotifyEnabled: true,
       telegramEnabled: false,
       telegramChatId: '',
@@ -292,13 +316,23 @@ function makeSeedDb() {
 
 let cachedDb = null;
 
+function needsDemoUpgrade(db) {
+  if (!db || !Array.isArray(db.users) || !Array.isArray(db.departments)) return true;
+  if (Number(db.schemaVersion || 1) < SCHEMA_VERSION) return true;
+  if (db.departments.some((d) => d.departmentId === 'dept_chem' || d.departmentId === 'dept_micro')) return true;
+  return false;
+}
+
 function loadDb() {
   if (cachedDb) return cachedDb;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.DEMO_DB);
     if (raw) {
-      cachedDb = JSON.parse(raw);
-      if (cachedDb && Array.isArray(cachedDb.users)) return cachedDb;
+      const parsed = JSON.parse(raw);
+      if (!needsDemoUpgrade(parsed)) {
+        cachedDb = parsed;
+        return cachedDb;
+      }
     }
   } catch {
     // Fallback to fresh seed
@@ -330,9 +364,9 @@ export function getDemoRoleAccounts() {
   const db = loadDb();
   return [
     { role: 'admin', label: 'Admin (พี่ต้น)', userId: 'u_admin', token: makeDemoToken(db.users.find((u) => u.userId === 'u_admin')) },
-    { role: 'head', label: 'Head เคมี (พี่ปุ้ย)', userId: 'u_head_chem', token: makeDemoToken(db.users.find((u) => u.userId === 'u_head_chem')) },
-    { role: 'staff', label: 'Staff เคมี (บาส)', userId: 'u_chem_01', token: makeDemoToken(db.users.find((u) => u.userId === 'u_chem_01')) },
-    { role: 'head_micro', label: 'Head จุลฯ (พี่ดา)', userId: 'u_head_micro', token: makeDemoToken(db.users.find((u) => u.userId === 'u_head_micro')) },
+    { role: 'head', label: 'Head พยาธิคลินิก (พี่ปุ้ย)', userId: 'u_head_clinpath', token: makeDemoToken(db.users.find((u) => u.userId === 'u_head_clinpath')) },
+    { role: 'staff', label: 'Staff พยาธิคลินิก (บาส)', userId: 'u_clinpath_01', token: makeDemoToken(db.users.find((u) => u.userId === 'u_clinpath_01')) },
+    { role: 'head_anatpath', label: 'Head พยาธิกายวิภาค (พี่ดา)', userId: 'u_head_anatpath', token: makeDemoToken(db.users.find((u) => u.userId === 'u_head_anatpath')) },
   ].filter((x) => x.token);
 }
 
@@ -533,7 +567,8 @@ function evaluateDateBooking(db, deptId, targetUserId, date, category, period, i
   const softWarnings = [];
 
   if (category.groupType === 'shift') {
-    if (existing.some((b) => b.groupType === 'shift' && b.categoryId === category.categoryId)) {
+    const scope = effectiveCategoryScopeKey(category);
+    if (existing.some((b) => b.groupType === 'shift' && (b.categoryId === category.categoryId || (scope && b.quotaScopeKey === scope)))) {
       hardErrors.push(`คุณลงเวร "${category.name}" ในวันที่ ${date} ไว้แล้ว`);
     }
     const leaves = existing.filter((b) => b.groupType === 'leave' || b.groupType === 'duty');
@@ -602,7 +637,7 @@ function expandRange(db, deptId, targetUserId, category, startDate, endDate, per
     softWarnings.push(...evalRes.softWarnings);
 
     const scopeKey = category.groupType === 'shift'
-      ? category.categoryId
+      ? (category.consumesQuota === false ? '' : effectiveCategoryScopeKey(category))
       : (category.groupType === 'leave' && category.consumesQuota ? LEAVE_POOL : '');
 
     let queueStatus = 'confirmed';
@@ -678,6 +713,21 @@ function computeDailySummary(db, deptId, bookings, year, month) {
   return { summary, totalHeadcount: headcount };
 }
 
+function findCategoryForDepartment(db, deptId, categoryId, { allowInactive = false } = {}) {
+  const deptCats = resolveCategoriesForDepartment(db.categories, deptId);
+  let cat = deptCats.find((c) => c.categoryId === categoryId || c.baseCategoryId === categoryId);
+  if (!cat && allowInactive) {
+    cat = db.categories.find(
+      (c) =>
+        c.categoryId === categoryId &&
+        (!c.departmentId || c.departmentId === 'ALL' || c.departmentId === deptId)
+    );
+  }
+  if (!cat) return null;
+  if (!allowInactive && cat.isActive === false) return null;
+  return cat;
+}
+
 /**
  * Main dispatcher implementing ALL 32 RPC actions identically to GAS backend.
  */
@@ -707,7 +757,10 @@ export async function handleMockRpc(action, token, payload = {}) {
       }
       const { setupCode, orgName, departments = [], admin = {} } = payload;
       if (!setupCode) return fail('VALIDATION_ERROR', 'กรุณากรอกรหัสตั้งค่าเริ่มต้น');
-      db.settings.orgName = orgName || 'Wela Lab';
+      if (String(admin.password || 'password123').length < 4) {
+        return fail('VALIDATION_ERROR', 'รหัสผ่านต้องมีความยาวอย่างน้อย 4 ตัวอักษร');
+      }
+      db.settings.orgName = orgName || 'โรงพยาบาลตัวอย่าง';
       db.departments = departments.map((d, idx) => ({
         departmentId: nextId(db, 'dept'),
         name: d.name,
@@ -740,12 +793,16 @@ export async function handleMockRpc(action, token, payload = {}) {
       db.users.push(newAdmin);
       db.orgBootstrapped = true;
       saveDb();
+      const allCats = db.categories.map(categoryToDto);
+      const deptCats = resolveCategoriesForDepartment(db.categories, adminDept.departmentId).map(categoryToDto);
       return ok({
         token: makeDemoToken(newAdmin),
         user: sanitizeUser(newAdmin),
         orgName: db.settings.orgName,
         departments: db.departments,
-        categories: db.categories,
+        categories: allCats,
+        allCategories: allCats,
+        departmentCategories: deptCats,
       });
     }
 
@@ -763,8 +820,8 @@ export async function handleMockRpc(action, token, payload = {}) {
         return fail('VALIDATION_ERROR', 'รหัส OTP ไม่ถูกต้อง (ในโหมดทดลองใช้รหัส 123456)');
       }
       const uname = String(username || '').trim().toLowerCase();
-      if (!uname || String(password || '').length < 8) {
-        return fail('VALIDATION_ERROR', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่านอย่างน้อย 8 ตัวอักษร');
+      if (!uname || String(password || '').length < 4) {
+        return fail('VALIDATION_ERROR', 'กรุณากรอกชื่อผู้ใช้และรหัสผ่านอย่างน้อย 4 ตัวอักษร');
       }
       if (db.users.some((u) => u.username.toLowerCase() === uname)) {
         return fail('VALIDATION_ERROR', 'ชื่อผู้ใช้นี้มีอยู่ในระบบแล้ว');
@@ -807,7 +864,7 @@ export async function handleMockRpc(action, token, payload = {}) {
       const pass = String(payload.password || '');
       const user = db.users.find((u) => u.username.toLowerCase() === uname || u.email.toLowerCase() === uname);
       if (!user || user.password !== pass) {
-        return fail('UNAUTHORIZED', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (โหมดทดลอง: admin / head_chem / staff_chem รหัส password123)');
+        return fail('UNAUTHORIZED', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (โหมดทดลอง: admin / head_clinpath / staff_clinpath / head_anatpath รหัส password123)');
       }
       if (user.status === 'pending') return fail('FORBIDDEN', 'บัญชีของคุณอยู่ระหว่างรอผู้ดูแลระบบอนุมัติ');
       if (user.status === 'suspended') return fail('FORBIDDEN', 'บัญชีของคุณถูกระงับการใช้งาน');
@@ -832,8 +889,8 @@ export async function handleMockRpc(action, token, payload = {}) {
       if (otpVal !== '123456') {
         return fail('VALIDATION_ERROR', 'รหัส OTP ไม่ถูกต้อง (ในโหมดทดลองใช้ 123456)');
       }
-      if (String(payload.newPassword || '').length < 8) {
-        return fail('VALIDATION_ERROR', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+      if (String(payload.newPassword || '').length < 4) {
+        return fail('VALIDATION_ERROR', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
       }
       const user = db.users.find((u) => u.email.toLowerCase() === email);
       if (!user) return fail('NOT_FOUND', 'ไม่พบอีเมลนี้ในระบบ');
@@ -853,6 +910,8 @@ export async function handleMockRpc(action, token, payload = {}) {
       const depts = user.role === 'admin'
         ? db.departments.filter((d) => d.isActive !== false)
         : db.departments.filter((d) => d.departmentId === user.departmentId);
+      const allCats = db.categories.map(categoryToDto);
+      const deptCats = resolveCategoriesForDepartment(db.categories, user.departmentId).map(categoryToDto);
       return ok({
         user: sanitizeUser(user),
         orgName: db.settings.orgName,
@@ -861,7 +920,9 @@ export async function handleMockRpc(action, token, payload = {}) {
         minCalendarDate: MIN_CALENDAR_DATE,
         departments: depts,
         activeDepartmentId: user.departmentId,
-        categories: db.categories,
+        categories: allCats,
+        allCategories: allCats,
+        departmentCategories: deptCats,
         unreadNotifications: unread,
         avatarDataUrl: db.avatars[user.userId]?.dataUrl || '',
       });
@@ -878,8 +939,8 @@ export async function handleMockRpc(action, token, payload = {}) {
         if (payload.currentPassword && payload.currentPassword !== user.password) {
           return fail('VALIDATION_ERROR', 'รหัสผ่านเดิมไม่ถูกต้อง');
         }
-        if (String(payload.newPassword).length < 8) {
-          return fail('VALIDATION_ERROR', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+        if (String(payload.newPassword).length < 4) {
+          return fail('VALIDATION_ERROR', 'รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
         }
         user.password = payload.newPassword;
         user.tokenVersion = Number(user.tokenVersion || 1) + 1;
@@ -941,6 +1002,8 @@ export async function handleMockRpc(action, token, payload = {}) {
       const holidays = db.holidays.filter((h) => h.isActive !== false && h.date.startsWith(prefix));
       const quotas = db.quotas.filter((q) => q.departmentId === dept.departmentId);
       const { summary, totalHeadcount } = computeDailySummary(db, dept.departmentId, bookings, year, month);
+      const allCats = db.categories.map(categoryToDto);
+      const deptCats = resolveCategoriesForDepartment(db.categories, dept.departmentId).map(categoryToDto);
 
       return ok({
         year,
@@ -948,7 +1011,8 @@ export async function handleMockRpc(action, token, payload = {}) {
         department: dept,
         quotaConfigured: Boolean(dept.quotaConfigured),
         members,
-        categories: db.categories,
+        categories: deptCats,
+        allCategories: allCats,
         holidays,
         quotas,
         bookings,
@@ -970,7 +1034,7 @@ export async function handleMockRpc(action, token, payload = {}) {
         return fail('FORBIDDEN', 'หัวหน้ากลุ่มงานสามารถลงแทนเฉพาะสมาชิกในกลุ่มงานตนเองเท่านั้น');
       }
       const dept = db.departments.find((d) => d.departmentId === targetUser.departmentId);
-      const cat = db.categories.find((c) => c.categoryId === payload.categoryId && c.isActive !== false);
+      const cat = findCategoryForDepartment(db, dept.departmentId, payload.categoryId);
       if (!cat) return fail('VALIDATION_ERROR', 'ไม่พบประเภทเวร/ลาที่เลือก');
       if (!dept.quotaConfigured && cat.groupType !== 'duty') {
         return fail('QUOTA_NOT_CONFIGURED', 'กลุ่มงานนี้ยังไม่ได้ตั้งค่าโควต้าประจำวัน กรุณาให้หัวหน้ากลุ่มงานหรือ Admin ตั้งโควต้าก่อน');
@@ -1009,7 +1073,7 @@ export async function handleMockRpc(action, token, payload = {}) {
 
       return ok({
         ok: true,
-        category: cat,
+        category: categoryToDto(cat),
         targetUser: sanitizeUser(targetUser),
         days: unifiedDays,
         hasHardErrors: result.hardErrors.length > 0,
@@ -1032,7 +1096,7 @@ export async function handleMockRpc(action, token, payload = {}) {
         return fail('FORBIDDEN', 'ไม่มีสิทธิ์บันทึกแทนต่างกลุ่มงาน');
       }
       const dept = db.departments.find((d) => d.departmentId === targetUser.departmentId);
-      const cat = db.categories.find((c) => c.categoryId === payload.categoryId && c.isActive !== false);
+      const cat = findCategoryForDepartment(db, dept.departmentId, payload.categoryId);
       if (!cat) return fail('VALIDATION_ERROR', 'ไม่พบประเภทที่เลือก');
       if (!dept.quotaConfigured && cat.groupType !== 'duty') {
         return fail('QUOTA_NOT_CONFIGURED', 'กลุ่มงานนี้ยังไม่ได้ตั้งค่าโควต้า กรุณาตั้งค่าโควต้าก่อนบันทึกเวรหรือวันลา');
@@ -1065,7 +1129,7 @@ export async function handleMockRpc(action, token, payload = {}) {
           period: d.period,
           statWeight: d.statWeight,
           quotaScopeKey: d.quotaScopeKey,
-          queueStatus: 'standby', // will be assigned immediately by recomputeQueue
+          queueStatus: 'standby', // assigned immediately by recomputeQueue
           queuePosition: 999,
           queueTimestamp: now,
           note: String(payload.note || '').trim(),
@@ -1118,7 +1182,9 @@ export async function handleMockRpc(action, token, payload = {}) {
       const nextDate = payload.date || booking.date;
       if (nextDate < MIN_CALENDAR_DATE) return fail('VALIDATION_ERROR', 'ไม่สามารถย้ายรายการก่อนปี พ.ศ. 2570 ได้');
 
-      const nextCat = db.categories.find((c) => c.categoryId === (payload.categoryId || booking.categoryId));
+      const nextCatId = payload.categoryId || booking.categoryId;
+      const keepingSameCat = nextCatId === booking.categoryId;
+      const nextCat = findCategoryForDepartment(db, booking.departmentId, nextCatId, { allowInactive: keepingSameCat });
       if (!nextCat) return fail('VALIDATION_ERROR', 'ไม่พบประเภทที่เลือก');
       const nextPeriod = nextCat.allowHalfDay ? (payload.period || booking.period) : 'full';
 
@@ -1126,7 +1192,7 @@ export async function handleMockRpc(action, token, payload = {}) {
       if (evalRes.hardErrors.length) return fail('VALIDATION_ERROR', evalRes.hardErrors[0]);
 
       const nextScope = nextCat.groupType === 'shift'
-        ? nextCat.categoryId
+        ? (nextCat.consumesQuota === false ? '' : effectiveCategoryScopeKey(nextCat))
         : (nextCat.groupType === 'leave' && nextCat.consumesQuota ? LEAVE_POOL : '');
 
       const dateChanged = nextDate !== oldDate;
@@ -1144,7 +1210,6 @@ export async function handleMockRpc(action, token, payload = {}) {
 
       const promoted = [];
       if (dateChanged) {
-        // Date moved -> new timestamp (re-queue at tail of new date) + auto-promote old date
         booking.queueTimestamp = now;
         booking.queueStatus = nextScope ? 'standby' : 'confirmed';
         if (oldScope) promoted.push(...recomputeQueue(db, booking.departmentId, oldDate, oldScope, { grandfather: false }));
@@ -1159,7 +1224,6 @@ export async function handleMockRpc(action, token, payload = {}) {
         if (oldScope) promoted.push(...recomputeQueue(db, booking.departmentId, oldDate, oldScope, { grandfather: false }));
         if (nextScope) promoted.push(...recomputeQueue(db, booking.departmentId, nextDate, nextScope, { grandfather: true }));
       }
-      // Same date & same scope (e.g. ลากิจ -> ลาพักผ่อน): queueTimestamp & queuePosition preserved 100%!
 
       for (const p of promoted) {
         const owner = db.users.find((u) => u.userId === p.userId);
@@ -1306,7 +1370,6 @@ export async function handleMockRpc(action, token, payload = {}) {
         };
       }
 
-      // Initialize 12 months in order
       const startP = parseIsoDate(range.startDate);
       for (let i = 0; i < 12; i += 1) {
         const d = new Date(Date.UTC(startP.year, startP.month - 1 + i, 1));
@@ -1378,7 +1441,8 @@ export async function handleMockRpc(action, token, payload = {}) {
         totals,
         byMonth: Object.values(byMonthMap),
         byUser: Object.values(byUserMap),
-        categories: db.categories,
+        categories: resolveCategoriesForDepartment(db.categories, dept.departmentId).map(categoryToDto),
+        allCategories: db.categories.map(categoryToDto),
       });
     }
 
@@ -1406,11 +1470,16 @@ export async function handleMockRpc(action, token, payload = {}) {
       if (user.role === 'staff') return fail('FORBIDDEN', 'เฉพาะหัวหน้ากลุ่มงานหรือผู้ดูแลระบบเท่านั้น');
       const dept = resolveDept(db, user, payload.departmentId);
       const list = db.quotas.filter((q) => q.departmentId === dept.departmentId);
+      const shiftCategories = resolveCategoriesForDepartment(db.categories, dept.departmentId)
+        .filter((c) => c.groupType === 'shift' && c.isActive !== false)
+        .map(categoryToDto);
+
       return ok({
         department: dept,
         quotaConfigured: Boolean(dept.quotaConfigured),
         defaults: list.filter((q) => !q.specificDate),
         overrides: list.filter((q) => Boolean(q.specificDate)).sort((a, b) => a.specificDate.localeCompare(b.specificDate)),
+        shiftCategories,
       });
     }
 
@@ -1426,7 +1495,7 @@ export async function handleMockRpc(action, token, payload = {}) {
       for (const item of defaults) {
         const sc = normalizeScopeKey(item.scopeKey);
         const lim = Math.max(0, Number(item.dailyLimit || 0));
-        let existing = db.quotas.find((q) => q.departmentId === dept.departmentId && normalizeScopeKey(q.scopeKey) === sc && !q.specificDate);
+        const existing = db.quotas.find((q) => q.departmentId === dept.departmentId && normalizeScopeKey(q.scopeKey) === sc && !q.specificDate);
         if (existing) {
           existing.dailyLimit = lim;
           existing.updatedBy = user.userId;
@@ -1444,7 +1513,7 @@ export async function handleMockRpc(action, token, payload = {}) {
           continue;
         }
         if (!ov.specificDate) continue;
-        let existing = db.quotas.find((q) => q.departmentId === dept.departmentId && normalizeScopeKey(q.scopeKey) === sc && q.specificDate === ov.specificDate);
+        const existing = db.quotas.find((q) => q.departmentId === dept.departmentId && normalizeScopeKey(q.scopeKey) === sc && q.specificDate === ov.specificDate);
         if (existing) {
           existing.dailyLimit = Math.max(0, Number(ov.dailyLimit || 0));
           existing.reason = String(ov.reason || '').trim();
@@ -1455,7 +1524,21 @@ export async function handleMockRpc(action, token, payload = {}) {
         }
       }
 
-      dept.quotaConfigured = true;
+      const defaultScopeMap = new Set(
+        db.quotas
+          .filter((q) => q.departmentId === dept.departmentId && !q.specificDate)
+          .map((q) => normalizeScopeKey(q.scopeKey))
+      );
+      const deptCats = resolveCategoriesForDepartment(db.categories, dept.departmentId);
+      const requiredScopes = [LEAVE_POOL];
+      for (const c of deptCats) {
+        if (c.groupType === 'shift' && c.isActive !== false && c.consumesQuota !== false) {
+          requiredScopes.push(normalizeScopeKey(effectiveCategoryScopeKey(c)));
+        }
+      }
+      if (requiredScopes.every((sc) => defaultScopeMap.has(sc))) {
+        dept.quotaConfigured = true;
+      }
 
       // Auto-promote standby on affected dates (grandfathering confirmed if limit decreased)
       const promoted = [];
@@ -1479,7 +1562,7 @@ export async function handleMockRpc(action, token, payload = {}) {
       const updatedList = db.quotas.filter((q) => q.departmentId === dept.departmentId);
       return ok({
         department: dept,
-        quotaConfigured: true,
+        quotaConfigured: Boolean(dept.quotaConfigured),
         defaults: updatedList.filter((q) => !q.specificDate),
         overrides: updatedList.filter((q) => Boolean(q.specificDate)),
         promotedBookings: promoted,
@@ -1528,6 +1611,9 @@ export async function handleMockRpc(action, token, payload = {}) {
       const target = db.users.find((u) => u.userId === payload.userId);
       if (!target) return fail('NOT_FOUND', 'ไม่พบบัญชีผู้ใช้');
       const tempPassword = String(payload.tempPassword || payload.newPassword || 'Wela2570!');
+      if (tempPassword.length < 4) {
+        return fail('VALIDATION_ERROR', 'รหัสผ่านต้องมีความยาวอย่างน้อย 4 ตัวอักษร');
+      }
       target.password = tempPassword;
       target.tokenVersion = Number(target.tokenVersion || 1) + 1;
       target.updatedAt = new Date().toISOString();
@@ -1569,38 +1655,86 @@ export async function handleMockRpc(action, token, payload = {}) {
       const auth = requireAuth(db, token);
       if (auth.err) return auth.err;
       if (auth.user.role !== 'admin') return fail('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
-      let cat = payload.categoryId ? db.categories.find((c) => c.categoryId === payload.categoryId) : null;
-      if (cat) {
-        if (payload.name !== undefined) cat.name = String(payload.name).trim();
-        if (payload.shortLabel !== undefined) cat.shortLabel = String(payload.shortLabel).trim();
-        if (payload.timeRange !== undefined) cat.timeRange = String(payload.timeRange).trim();
-        if (payload.dayRule !== undefined) cat.dayRule = payload.dayRule;
-        if (payload.countsHolidays !== undefined) cat.countsHolidays = Boolean(payload.countsHolidays);
-        if (payload.allowHalfDay !== undefined) cat.allowHalfDay = Boolean(payload.allowHalfDay);
-        if (payload.consumesQuota !== undefined) cat.consumesQuota = Boolean(payload.consumesQuota);
-        if (payload.isActive !== undefined) cat.isActive = Boolean(payload.isActive);
+
+      const rawDept = String(payload.departmentId || '').trim();
+      const departmentId = rawDept === 'ALL' ? '' : rawDept;
+      const resetToDefault = Boolean(payload.resetToDefault);
+
+      const target = payload.categoryId ? db.categories.find((c) => c.categoryId === payload.categoryId) : null;
+
+      if (resetToDefault) {
+        if (!target || !target.departmentId || !target.baseCategoryId) {
+          return fail('VALIDATION_ERROR', 'ไม่พบรายการปรับแต่งเฉพาะกลุ่มงานที่ต้องการคืนค่าเริ่มต้น');
+        }
+        db.categories = db.categories.filter((c) => c.categoryId !== target.categoryId);
+        addAudit(db, auth.user, auth.user, target.departmentId, 'category_change', `คืนค่าเริ่มต้น "${target.name}" ของกลุ่มงาน`);
+        db.epoch += 1;
+        saveDb();
+        return ok({ category: null, categories: db.categories.map(categoryToDto), departmentId });
+      }
+
+      const applyCategoryPatch = (row, src) => {
+        const grp = row.groupType;
+        if (src.name !== undefined) row.name = String(src.name).trim();
+        if (src.shortLabel !== undefined) row.shortLabel = String(src.shortLabel).trim() || row.name.slice(0, 12);
+        if (src.timeRange !== undefined) row.timeRange = String(src.timeRange).trim();
+        if (src.dayRule !== undefined) row.dayRule = src.dayRule;
+        if (src.countsHolidays !== undefined) row.countsHolidays = Boolean(src.countsHolidays);
+        if (src.allowHalfDay !== undefined) row.allowHalfDay = grp === 'shift' ? false : Boolean(src.allowHalfDay);
+        if (src.consumesQuota !== undefined) row.consumesQuota = grp === 'duty' ? false : Boolean(src.consumesQuota);
+        if (src.colorToken !== undefined && String(src.colorToken).trim()) row.colorToken = String(src.colorToken).trim();
+        if (src.isActive !== undefined) row.isActive = Boolean(src.isActive);
+        if (src.sortOrder !== undefined) row.sortOrder = Number(src.sortOrder);
+      };
+
+      let savedCat = null;
+
+      if (target && !target.departmentId && departmentId !== '') {
+        // Never mutate global row when editing within a specific department; create/update dept override!
+        let ovr = db.categories.find((c) => c.departmentId === departmentId && c.baseCategoryId === target.categoryId);
+        if (!ovr) {
+          ovr = {
+            ...target,
+            categoryId: `${target.categoryId}__${departmentId}`,
+            departmentId,
+            baseCategoryId: target.categoryId,
+          };
+          db.categories.push(ovr);
+        }
+        applyCategoryPatch(ovr, payload);
+        savedCat = ovr;
+      } else if (target) {
+        applyCategoryPatch(target, payload);
+        savedCat = target;
       } else {
-        cat = {
-          categoryId: nextId(db, payload.groupType || 'cat'),
-          groupType: payload.groupType || 'leave',
-          name: String(payload.name || '').trim(),
-          shortLabel: String(payload.shortLabel || payload.name || '').trim(),
+        const groupType = String(payload.groupType || 'leave').trim().toLowerCase();
+        const name = String(payload.name || '').trim();
+        if (!name) return fail('VALIDATION_ERROR', 'กรุณากรอกชื่อประเภทรายการ');
+        savedCat = {
+          categoryId: nextId(db, groupType || 'cat'),
+          groupType,
+          name,
+          shortLabel: String(payload.shortLabel || name).trim(),
           timeRange: String(payload.timeRange || '').trim(),
           dayRule: payload.dayRule || 'all',
           countsHolidays: Boolean(payload.countsHolidays),
-          allowHalfDay: payload.allowHalfDay !== false,
-          consumesQuota: Boolean(payload.consumesQuota),
-          colorToken: `${payload.groupType || 'leave'}-custom`,
-          isActive: true,
-          sortOrder: db.categories.length * 10 + 10,
+          allowHalfDay: groupType === 'shift' ? false : payload.allowHalfDay !== false,
+          consumesQuota: groupType === 'duty' ? false : Boolean(payload.consumesQuota),
+          colorToken: `${groupType}-custom`,
+          isActive: payload.isActive !== false,
+          sortOrder: payload.sortOrder !== undefined ? Number(payload.sortOrder) : db.categories.length * 10 + 10,
           isSystemDefault: false,
+          departmentId,
+          baseCategoryId: '',
         };
-        db.categories.push(cat);
+        db.categories.push(savedCat);
       }
-      addAudit(db, auth.user, auth.user, auth.user.departmentId, 'category_change', `บันทึกประเภท "${cat.name}"`);
+
+      db.categories.sort((a, b) => Number(a.sortOrder || 999) - Number(b.sortOrder || 999));
+      addAudit(db, auth.user, auth.user, departmentId || auth.user.departmentId, 'category_change', `บันทึกประเภท "${savedCat.name}"${departmentId ? ` (กลุ่มงาน ${departmentId})` : ''}`);
       db.epoch += 1;
       saveDb();
-      return ok({ category: cat, categories: db.categories });
+      return ok({ category: categoryToDto(savedCat), categories: db.categories.map(categoryToDto), departmentId });
     }
 
     case 'admin.holidays.save': {

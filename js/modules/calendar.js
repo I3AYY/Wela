@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Main Shared Thai Calendar View (พ.ศ. 2570+, Sunday-First)
+ * Wela v1.1.0 — Main Shared Thai Calendar View (พ.ศ. 2570+, Sunday-First)
  *
  * - Desktop 7-column crisp solid `--surface-1` grid:
  *   Header (date + Public Holiday / Festive badge + Remaining X/Y คน)
@@ -43,7 +43,7 @@ import {
   renderCalendarSkeletonHtml,
   renderStateBoxHtml,
 } from '../ui.js';
-import { getIcon } from '../icons.js';
+import { getIcon, PIXEL_CALENDAR_EMPTY_SVG } from '../icons.js';
 import { openBookingModal, openBookingDetailModal } from './bookingModal.js';
 
 let activeContainer = null;
@@ -85,12 +85,32 @@ async function loadAndRenderMonth({ forceRefresh = false } = {}) {
   let skeletonTimer = 0;
   let painted = false;
 
-  if (!st.monthData || st.monthData.year !== year || st.monthData.month !== month || st.monthData.department?.departmentId !== deptId) {
+  const isSwitchingMonthOrDept =
+    !st.monthData ||
+    st.monthData.year !== year ||
+    st.monthData.month !== month ||
+    st.monthData.department?.departmentId !== deptId;
+
+  // Immediate subtle loading feedback when switching departments or months
+  const gridWrap = activeContainer.querySelector('.cal-grid-wrap');
+  const loadingPill = activeContainer.querySelector('#cal-loading-pill');
+  const deptSel = activeContainer.querySelector('#cal-dept-select');
+  if (isSwitchingMonthOrDept || forceRefresh) {
+    if (gridWrap) {
+      gridWrap.style.opacity = '0.58';
+      gridWrap.style.pointerEvents = 'none';
+      gridWrap.setAttribute('aria-busy', 'true');
+    }
+    if (loadingPill) loadingPill.classList.remove('hidden');
+    if (deptSel) deptSel.disabled = true;
+  }
+
+  if (isSwitchingMonthOrDept) {
     skeletonTimer = setTimeout(() => {
       if (!painted && activeContainer) {
         activeContainer.innerHTML = renderCalendarSkeletonHtml();
       }
-    }, 180);
+    }, 80);
   }
 
   try {
@@ -102,7 +122,11 @@ async function loadAndRenderMonth({ forceRefresh = false } = {}) {
       onCached: (cachedData) => {
         clearTimeout(skeletonTimer);
         painted = true;
-        setState({ monthData: cachedData, categories: cachedData.categories || st.categories });
+        setState({
+          monthData: cachedData,
+          categories: cachedData.categories || st.categories,
+          allCategories: cachedData.allCategories || st.allCategories || [],
+        });
         renderCalendarDom();
       },
       onFresh: (freshData) => {
@@ -111,6 +135,7 @@ async function loadAndRenderMonth({ forceRefresh = false } = {}) {
         setState({
           monthData: freshData,
           categories: freshData.categories || st.categories,
+          allCategories: freshData.allCategories || st.allCategories || [],
           activeDepartmentId: freshData.department?.departmentId || deptId,
         });
         renderCalendarDom();
@@ -119,6 +144,13 @@ async function loadAndRenderMonth({ forceRefresh = false } = {}) {
     });
   } catch (err) {
     clearTimeout(skeletonTimer);
+    if (gridWrap && gridWrap.isConnected) {
+      gridWrap.style.opacity = '';
+      gridWrap.style.pointerEvents = '';
+      gridWrap.removeAttribute('aria-busy');
+    }
+    if (loadingPill && loadingPill.isConnected) loadingPill.classList.add('hidden');
+    if (deptSel && deptSel.isConnected) deptSel.disabled = false;
     if (!painted && activeContainer) {
       activeContainer.innerHTML = renderStateBoxHtml({
         tone: 'error',
@@ -164,7 +196,8 @@ function renderCalendarDom() {
   const members = data.members || [];
   const membersById = Object.fromEntries(members.map((m) => [m.userId, m]));
   const categories = data.categories || st.categories || [];
-  const categoriesById = Object.fromEntries(categories.map((c) => [c.categoryId, c]));
+  const allCatsMerged = [...(data.allCategories || st.allCategories || []), ...categories];
+  const categoriesById = Object.fromEntries(allCatsMerged.map((c) => [c.categoryId, c]));
   const holidaysByDate = {};
   for (const h of data.holidays || []) {
     if (h.isActive !== false) holidaysByDate[h.date] = h;
@@ -266,6 +299,10 @@ function renderCalendarDom() {
           ${getIcon('chevronRight', 'wela-ico')}
         </button>
         <button type="button" id="cal-today-btn" class="btn btn--ghost btn--sm">วันนี้</button>
+        <span id="cal-loading-pill" class="badge badge--brand hidden" aria-live="polite">
+          <span class="wela-spinner" style="width:0.75rem;height:0.75rem;border-width:1.6px;" aria-hidden="true"></span>
+          กำลังโหลด...
+        </span>
       </div>
 
       <div class="cal-toolbar__actions">
@@ -324,9 +361,9 @@ function renderCalendarDom() {
 
     <!-- First-Time Empty Month Notice -->
     ${showFirstTimeEmpty ? `
-      <div class="banner banner--info" role="status">
-        <div class="banner__body">
-          ${getIcon('calendarPlus', 'wela-ico')}
+      <div class="banner banner--info cal-empty-banner" role="status">
+        <div class="banner__body" style="align-items:center;">
+          <span class="cal-empty-banner__art" aria-hidden="true" style="flex-shrink:0;display:inline-flex;">${PIXEL_CALENDAR_EMPTY_SVG}</span>
           <span>ยังไม่มีรายการเวรหรือวันลาในเดือน <strong>${escapeHtml(formatThaiMonthYear(year, month))}</strong> — แตะวันที่บนปฏิทินหรือกดปุ่ม <strong>เพิ่มเวร / ลา</strong> เพื่อบันทึกคนแรก</span>
         </div>
         <button type="button" id="cal-first-add-btn" class="btn btn--primary btn--sm" ${st.offline ? 'disabled' : ''}>
@@ -655,13 +692,18 @@ function renderMobileAgendaList({
   );
 
   if (!activeDays.length) {
-    return renderStateBoxHtml({
-      icon: 'calendar',
-      title: 'ยังไม่มีรายการในเดือนนี้',
-      description: 'กดปุ่ม "เพิ่มเวร / ลา" เพื่อเริ่มบันทึกตารางของทีมในเดือนนี้',
-      actionId: 'cal-empty-add',
-      actionLabel: 'เพิ่มรายการแรก',
-    });
+    return `
+      <div class="stack">
+        <div style="display:flex;justify-content:center;" aria-hidden="true">${PIXEL_CALENDAR_EMPTY_SVG}</div>
+        ${renderStateBoxHtml({
+          icon: 'calendar',
+          title: 'ยังไม่มีรายการในเดือนนี้',
+          description: 'กดปุ่ม "เพิ่มเวร / ลา" เพื่อเริ่มบันทึกตารางของทีมในเดือนนี้',
+          actionId: 'cal-empty-add',
+          actionLabel: 'เพิ่มรายการแรก',
+        })}
+      </div>
+    `;
   }
 
   return `

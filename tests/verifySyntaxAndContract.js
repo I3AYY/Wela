@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Wela v1.0.0 — Automated Syntax, GAS Scope, 32-Action Contract,
- * Zero-Secret Hygiene, SemVer Sync & PWA Asset Verifier
+ * Wela v1.1.0 — Automated Syntax, GAS Scope, 32-Action Contract,
+ * Zero-Secret Hygiene, SemVer/Schema Sync & PWA Asset Verifier
  *
  * Usage: node tests/verifySyntaxAndContract.js
  */
@@ -561,15 +561,22 @@ if (hygieneIssues === 0) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. SemVer 1.0.0 Sync Check
+// 6. SemVer 1.1.0 & Schema v2 Sync Check
 // ---------------------------------------------------------------------------
-console.log('\n[6/7] Checking SemVer sync across all 10 versioned files...');
+console.log('\n[6/7] Checking SemVer 1.1.0 & Schema v2 sync across all versioned files...');
 
-const targetVersion = versionJson ? versionJson.version : '1.0.0';
-if (targetVersion !== '1.0.0') {
-  fail('SEMVER', `Expected VERSION.json version "1.0.0", got "${targetVersion}"`);
+const targetVersion = versionJson ? versionJson.version : '1.1.0';
+if (targetVersion !== '1.1.0') {
+  fail('SEMVER', `Expected VERSION.json version "1.1.0", got "${targetVersion}"`);
 } else {
   pass('SEMVER', `VERSION.json version === "${targetVersion}"`);
+}
+
+const targetSchemaVersion = versionJson ? Number(versionJson.schemaVersion) : 0;
+if (targetSchemaVersion !== 2) {
+  fail('SEMVER', `Expected VERSION.json schemaVersion === 2, got ${versionJson?.schemaVersion}`);
+} else {
+  pass('SEMVER', `VERSION.json schemaVersion === ${targetSchemaVersion}`);
 }
 
 const escapedVer = targetVersion.replace(/\./g, '\\.');
@@ -578,6 +585,11 @@ const semverChecks = [
     file: 'js/version.js',
     re: new RegExp(`APP_VERSION\\s*=\\s*['"\`]${escapedVer}['"\`]`),
     desc: `APP_VERSION = '${targetVersion}' (SemVer SSOT)`,
+  },
+  {
+    file: 'js/version.js',
+    re: new RegExp(`SCHEMA_VERSION\\s*=\\s*${targetSchemaVersion}\\b`),
+    desc: `SCHEMA_VERSION = ${targetSchemaVersion}`,
   },
   {
     file: 'sw.js',
@@ -593,12 +605,15 @@ const semverChecks = [
     file: 'js/config.js',
     fn: () => {
       const txt = readText('js/config.js');
-      return (
+      const hasVer =
         new RegExp(`APP_VERSION\\s*=\\s*['"\`]${escapedVer}['"\`]`).test(txt) ||
-        (/from\s+['"]\.\/version\.js['"]/.test(txt) && /\bAPP_VERSION\b/.test(txt))
-      );
+        (/from\s+['"]\.\/version\.js['"]/.test(txt) && /\bAPP_VERSION\b/.test(txt));
+      const hasSchema =
+        new RegExp(`SCHEMA_VERSION\\s*=\\s*${targetSchemaVersion}\\b`).test(txt) ||
+        (/from\s+['"]\.\/version\.js['"]/.test(txt) && /\bSCHEMA_VERSION\b/.test(txt));
+      return hasVer && hasSchema;
     },
-    desc: `APP_VERSION synced (re-exported from ./version.js or '${targetVersion}')`,
+    desc: `APP_VERSION & SCHEMA_VERSION synced (re-exported from ./version.js or '${targetVersion}' / ${targetSchemaVersion})`,
   },
   {
     file: 'gas/00_Config.gs',
@@ -606,9 +621,19 @@ const semverChecks = [
     desc: `APP_VERSION = '${targetVersion}'`,
   },
   {
+    file: 'gas/00_Config.gs',
+    re: new RegExp(`SCHEMA_VERSION\\s*=\\s*${targetSchemaVersion}\\b`),
+    desc: `SCHEMA_VERSION = ${targetSchemaVersion}`,
+  },
+  {
     file: 'CHANGELOG.md',
     re: new RegExp(`##\\s*\\[${escapedVer}\\]`),
     desc: `## [${targetVersion}]`,
+  },
+  {
+    file: 'RELEASE_NOTES.md',
+    re: new RegExp(`\\b${escapedVer}\\b`),
+    desc: `references ${targetVersion}`,
   },
   {
     file: 'SPEC.md',
@@ -686,6 +711,12 @@ if (fs.existsSync(abs('sw.js'))) {
       fail('PWA', `Frontend files missing from sw.js STATIC_ASSETS: ${uncached.join(', ')}`);
     } else {
       pass('PWA', `All ${expectedFrontendAssets.length} local frontend/icon assets are listed in sw.js STATIC_ASSETS`);
+    }
+
+    if (!normalizedSet.has('js/modules/about.js')) {
+      fail('PWA', 'sw.js STATIC_ASSETS must include v1.1.0 module js/modules/about.js');
+    } else {
+      pass('PWA', 'sw.js STATIC_ASSETS explicitly includes js/modules/about.js');
     }
   }
 }

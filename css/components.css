@@ -1,10 +1,15 @@
 /* ==========================================================================
-   Wela v1.0.0 — Handcrafted Components (Buttons, Badges, Modals, Tables, Skeletons)
-   Explicit compositor-safe transitions, Zero card-soup, 5 UI states, 44px touch ergonomics
+   Wela v1.1.0 — Handcrafted Components ("Luminous Pastel Prism")
+   - Bug #7 Fix: `flex-direction: column` on base `dialog.wela-modal`
+   - Bug #6 Fix: `.btn--spinning .wela-ico` smooth rotation
+   - Item #11: `.wela-swal` SweetAlert-style glass modal + vibrant pastel shimmer
+   - Spring Physics, Sheen Primary CTA, Glass Tooltips & Palette Popover
+   - Compositor-safe explicit transitions only, Zero blur inside tables or calendar cells
    ========================================================================== */
 
-/* ── Buttons ── */
+/* ── Buttons & Tactile Spring Physics ── */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,13 +24,14 @@
   white-space: nowrap;
   user-select: none;
   transition-property: background-color, border-color, color, transform, opacity;
-  transition-duration: var(--dur-micro);
-  transition-timing-function: var(--ease-snappy);
+  transition-duration: var(--dur-ui);
+  transition-timing-function: var(--spring-smooth);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+  transform: translateY(1px) scale(0.975);
   transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-snappy);
 }
 
 .btn:disabled {
@@ -34,20 +40,46 @@
 }
 
 .btn--primary {
+  overflow: hidden;
   background-color: var(--brand);
+  background-image: var(--btn-gradient);
   color: var(--ink-on-accent);
-  box-shadow: var(--elev-1);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.36), var(--brand-glow);
 }
-.btn--primary:hover:not(:disabled) { background-color: var(--brand-hover); }
+
+.btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, oklch(1 0 0 / 0.28) 50%, transparent 78%);
+  transform: translateX(-130%);
+  opacity: 0;
+  pointer-events: none;
+  transition-property: transform, opacity;
+  transition-duration: 520ms, 180ms;
+  transition-timing-function: var(--ease-enter), ease-out;
+}
+
+.btn--primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  transition-timing-function: var(--spring-bouncy);
+}
+
+.btn--primary:hover:not(:disabled)::after {
+  transform: translateX(130%);
+  opacity: 1;
+}
 
 .btn--secondary {
   background-color: var(--surface-1);
   border-color: var(--border-strong);
   color: var(--ink-1);
+  box-shadow: var(--elev-1);
 }
 .btn--secondary:hover:not(:disabled) {
   background-color: var(--surface-subtle);
   border-color: var(--brand-border);
+  transform: translateY(-1px);
 }
 
 .btn--soft {
@@ -55,7 +87,10 @@
   border-color: var(--brand-border);
   color: var(--brand-ink);
 }
-.btn--soft:hover:not(:disabled) { filter: brightness(0.97); }
+.btn--soft:hover:not(:disabled) {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
 
 .btn--ghost {
   background-color: transparent;
@@ -69,15 +104,21 @@
 .btn--danger {
   background-color: var(--holiday);
   color: #fff;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.25);
 }
-.btn--danger:hover:not(:disabled) { filter: brightness(0.93); }
+.btn--danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.94;
+}
 
 .btn--danger-soft {
   background-color: var(--holiday-soft);
   border-color: var(--holiday-border);
   color: var(--holiday-ink);
 }
-.btn--danger-soft:hover:not(:disabled) { filter: brightness(0.96); }
+.btn--danger-soft:hover:not(:disabled) {
+  border-color: var(--holiday);
+}
 
 .btn--sm {
   min-height: 2.15rem;
@@ -96,6 +137,11 @@
 
 .btn--full { width: 100%; }
 
+/* Fix Bug #6: Visible spin animation on topbar refresh button */
+.btn--spinning .wela-ico {
+  animation: wela-spin 650ms linear infinite;
+}
+
 /* ── Zero-Shift State-Morphing Async Button ── */
 .morph-btn {
   position: relative;
@@ -111,6 +157,7 @@
 }
 
 .morph-btn[data-state="success"] {
+  background-image: none;
   background-color: var(--festive);
   color: #fff;
 }
@@ -175,14 +222,16 @@
   height: 1.25rem;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 3px oklch(0.2 0.02 175 / 0.22);
+  box-shadow: 0 1px 3px oklch(0.2 0.02 178 / 0.24);
   transform: translateX(0) scaleX(1);
   transform-origin: left center;
-  transition: transform 320ms var(--spring-bouncy);
+  transition-property: transform;
+  transition-duration: 340ms;
+  transition-timing-function: var(--spring-bouncy);
 }
 
 .wela-switch:active:not(:disabled)::before {
-  transform: translateX(0) scaleX(1.14) scaleY(0.95);
+  transform: translateX(0) scaleX(1.16) scaleY(0.95);
   transition-duration: 90ms;
 }
 
@@ -197,7 +246,7 @@
 }
 
 .wela-switch:checked:active:not(:disabled)::before {
-  transform: translateX(1.125rem) scaleX(1.14) scaleY(0.95);
+  transform: translateX(1.125rem) scaleX(1.16) scaleY(0.95);
 }
 
 /* ── Form Controls ── */
@@ -239,7 +288,7 @@
   color: var(--ink-1);
   font-size: var(--text-sm);
   line-height: var(--leading-control);
-  transition-property: border-color, background-color, box-shadow;
+  transition-property: border-color, background-color;
   transition-duration: var(--dur-micro);
 }
 
@@ -280,7 +329,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.18rem 0.55rem;
+  padding: 0.18rem 0.58rem;
   border-radius: var(--radius-pill);
   border: 1px solid transparent;
   font-size: var(--text-xs);
@@ -298,7 +347,7 @@
 .badge--festive { background: var(--festive-soft); border-color: var(--festive-border); color: var(--festive-ink); }
 .badge--neutral { background: var(--surface-subtle); border-color: var(--border-subtle); color: var(--ink-2); }
 
-/* ── Filter Pills ── */
+/* ── Filter Pills (Spring Hover + Luminous Active) ── */
 .pill-group {
   display: flex;
   flex-wrap: wrap;
@@ -311,7 +360,7 @@
   align-items: center;
   gap: 0.35rem;
   min-height: 2.15rem;
-  padding: 0.25rem 0.78rem;
+  padding: 0.25rem 0.82rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background-color: var(--surface-1);
@@ -320,21 +369,28 @@
   font-weight: 500;
   line-height: 1.45;
   white-space: nowrap;
-  transition-property: background-color, border-color, color;
-  transition-duration: var(--dur-micro);
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: var(--dur-ui);
+  transition-timing-function: var(--spring-smooth);
 }
 
 .pill:hover {
   border-color: var(--brand-border);
   color: var(--ink-1);
+  transform: translateY(-1px);
+}
+
+.pill:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .pill[aria-pressed="true"],
 .pill.is-active {
-  background-color: var(--brand-soft);
+  background: linear-gradient(135deg, var(--brand-soft) 0%, var(--accent-2-soft, var(--brand-soft)) 100%);
   border-color: var(--brand);
   color: var(--brand-ink);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.45), 0 3px 10px -3px oklch(from var(--brand) l c h / 0.24);
 }
 
 @media (pointer: coarse) {
@@ -405,7 +461,7 @@
   color: var(--festive-ink);
 }
 
-/* ── Circular Avatars (20px Calendar / 32px List / 72px Profile) ── */
+/* ── Circular Avatars (20px Calendar / 32px List / 76px Profile) ── */
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -443,35 +499,50 @@
 }
 .tab-bar::-webkit-scrollbar { display: none; }
 
+@media (min-width: 768px) {
+  .tab-bar {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+}
+
 .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 2.6rem;
-  padding: 0.55rem 0.9rem;
+  padding: 0.5rem 0.78rem;
   border: none;
   border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: transparent;
   color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.45;
   white-space: nowrap;
-  transition-property: color, border-color, background-color;
+  transition-property: color, border-color, background-color, transform;
   transition-duration: var(--dur-micro);
+  transition-timing-function: var(--spring-smooth);
 }
 
-.tab-btn:hover { color: var(--ink-1); }
+.tab-btn:hover {
+  color: var(--ink-1);
+  background-color: var(--surface-subtle);
+}
 
 .tab-btn[aria-selected="true"],
 .tab-btn.is-active {
   color: var(--brand-ink);
   border-bottom-color: var(--brand);
+  background-color: oklch(from var(--brand-soft) l c h / 0.55);
   font-weight: 600;
 }
 
-/* ── Native <dialog> Modals (@starting-style + Glassmorphism) ── */
+/* ── Native <dialog> Modals (@starting-style + Glassmorphism + Bug #7 Fix) ── */
 dialog.wela-modal {
+  /* CRITICAL BUG #7 FIX: Keep column flex layout on base dialog rule so closing transition never collapses to row */
+  flex-direction: column;
   margin: auto;
   width: min(36rem, calc(100vw - 1.5rem));
   max-height: min(88dvh, 46rem);
@@ -490,11 +561,15 @@ dialog.wela-modal {
   transition-behavior: allow-discrete;
 }
 
+dialog.wela-modal:not([open]) {
+  pointer-events: none;
+}
+
 @supports (backdrop-filter: blur(1px)) {
   dialog.wela-modal {
-    background-color: oklch(from var(--surface-2) l c h / 0.88);
-    backdrop-filter: blur(16px) saturate(160%);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    background-color: oklch(from var(--surface-2) l c h / 0.86);
+    backdrop-filter: blur(18px) saturate(165%);
+    -webkit-backdrop-filter: blur(18px) saturate(165%);
   }
 }
 
@@ -518,8 +593,8 @@ dialog.wela-modal[open] {
 }
 
 dialog.wela-modal::backdrop {
-  background: oklch(0.14 0.015 175 / 0.45);
-  backdrop-filter: blur(4px);
+  background: oklch(0.14 0.018 var(--brand-hue) / 0.45);
+  backdrop-filter: blur(5px);
 }
 
 .modal__header {
@@ -559,7 +634,7 @@ dialog.wela-modal::backdrop {
   gap: 0.6rem;
   padding: 0.9rem 1.25rem;
   border-top: 1px solid var(--border-subtle);
-  background-color: var(--surface-subtle);
+  background-color: oklch(from var(--surface-subtle) l c h / 0.75);
   flex-shrink: 0;
 }
 
@@ -584,7 +659,156 @@ dialog.wela-drawer[open] {
   }
 }
 
-/* ── GPU-Only Skeleton Shimmer (Anti-Flicker) ── */
+/* ── Item #11: SweetAlert-Style Glass Alert & Loading Modal (.wela-swal) ── */
+dialog.wela-modal.wela-swal {
+  width: min(23.5rem, calc(100vw - 1.75rem));
+  border-radius: 1.4rem;
+  box-shadow: var(--elev-3), var(--brand-glow);
+}
+
+dialog.wela-modal.wela-swal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  background: var(--rim-glow);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wela-swal__body {
+  padding: 1.85rem 1.5rem 1.45rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+
+.wela-swal__emblem {
+  position: relative;
+  width: 4.5rem;
+  height: 4.5rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.15rem;
+}
+
+.wela-swal__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(
+    from 0deg,
+    var(--brand) 0%,
+    var(--accent-2) 42%,
+    var(--accent-3, var(--brand)) 72%,
+    transparent 92%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: wela-spin 920ms linear infinite;
+}
+
+.wela-swal__icon {
+  width: 3.35rem;
+  height: 3.35rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-ink);
+  box-shadow: var(--elev-1);
+}
+
+.wela-swal__check {
+  width: 1.7rem;
+  height: 1.7rem;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.wela-swal__check path {
+  stroke-dasharray: 42;
+  stroke-dashoffset: 42;
+  animation: wela-swal-check-draw 420ms var(--spring-bouncy) 80ms forwards;
+}
+
+@keyframes wela-swal-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.wela-swal--success .wela-swal__icon {
+  background-color: var(--festive-soft);
+  border-color: var(--festive-border);
+  color: var(--festive-ink);
+}
+
+.wela-swal--error {
+  animation: wela-swal-shake 360ms var(--ease-snappy);
+}
+
+.wela-swal--error .wela-swal__icon {
+  background-color: var(--holiday-soft);
+  border-color: var(--holiday-border);
+  color: var(--holiday-ink);
+}
+
+.wela-swal--warn .wela-swal__icon {
+  background-color: var(--standby-soft);
+  border-color: var(--standby-border);
+  color: var(--standby-ink);
+}
+
+.wela-swal--info .wela-swal__icon {
+  background-color: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-ink);
+}
+
+@keyframes wela-swal-shake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-6px); }
+  45%      { transform: translateX(5px); }
+  70%      { transform: translateX(-3px); }
+}
+
+.wela-swal__title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink-1);
+  line-height: 1.4;
+}
+
+.wela-swal__desc {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  line-height: 1.65;
+  max-width: 32ch;
+}
+
+.wela-swal__actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+/* ── GPU-Only Vibrant Pastel Skeleton Shimmer (Anti-Flicker) ── */
 .skeleton {
   position: relative;
   overflow: hidden;
@@ -597,12 +821,24 @@ dialog.wela-drawer[open] {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent 0%, oklch(1 0 0 / 0.45) 50%, transparent 100%);
-  animation: wela-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(from var(--brand) 0.94 0.04 h / 0.55) 35%,
+    oklch(from var(--accent-2) 0.95 0.04 h / 0.50) 65%,
+    transparent 100%
+  );
+  animation: wela-shimmer 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 [data-theme="dark"] .skeleton::after {
-  background: linear-gradient(90deg, transparent 0%, oklch(1 0 0 / 0.12) 50%, transparent 100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(from var(--brand) 0.55 0.06 h / 0.18) 35%,
+    oklch(from var(--accent-2) 0.55 0.06 h / 0.15) 65%,
+    transparent 100%
+  );
 }
 
 @keyframes wela-shimmer {
@@ -612,6 +848,205 @@ dialog.wela-drawer[open] {
 .skeleton--line { height: 1.1rem; width: 100%; }
 .skeleton--title { height: 1.65rem; width: 55%; }
 .skeleton--cell { height: 6.5rem; width: 100%; border-radius: var(--radius-md); }
+
+/* ── Glass Hover Tooltips (.wela-tooltip & [data-tooltip]) ── */
+.wela-tooltip {
+  position: relative;
+  background-color: var(--surface-2);
+  color: var(--ink-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.42rem 0.72rem;
+  font-size: var(--text-xs);
+  line-height: 1.48;
+  box-shadow: var(--elev-2);
+  z-index: 110;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .wela-tooltip,
+  [data-tooltip]::after {
+    background-color: oklch(from var(--surface-2) l c h / 0.88);
+    backdrop-filter: blur(14px) saturate(165%);
+    -webkit-backdrop-filter: blur(14px) saturate(165%);
+  }
+}
+
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 0.45rem);
+  transform: translateX(-50%) translateY(-4px);
+  width: max-content;
+  max-width: min(22rem, 80vw);
+  padding: 0.42rem 0.72rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-2);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 120;
+  transition-property: opacity, transform, visibility;
+  transition-duration: 160ms;
+  transition-timing-function: var(--spring-smooth);
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Sidebar Mini-Rail & Brand Org Tooltips pop out without clipping */
+.sidebar .sidebar__brand-org-wrap[data-tooltip]::after,
+.sidebar .sidebar__brand-text[data-tooltip]::after,
+.sidebar .sidebar__brand-org[data-tooltip]::after {
+  left: 0;
+  top: calc(100% + 0.45rem);
+  transform: translateY(-4px);
+  z-index: 120;
+}
+
+.sidebar .sidebar__brand-org-wrap[data-tooltip]:hover::after,
+.sidebar .sidebar__brand-org-wrap[data-tooltip]:focus-visible::after,
+.sidebar .sidebar__brand-text[data-tooltip]:hover::after,
+.sidebar .sidebar__brand-text[data-tooltip]:focus-visible::after,
+.sidebar .sidebar__brand-org[data-tooltip]:hover::after,
+.sidebar .sidebar__brand-org[data-tooltip]:focus-visible::after {
+  transform: translateY(0);
+}
+
+/* Only display Mini Rail tooltips when collapsed on desktop */
+.sidebar .nav-item[data-tooltip]::after,
+.sidebar .sidebar__credit-footer[data-tooltip]::after,
+.sidebar .sidebar__footer [data-tooltip]::after {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  [data-sidebar-collapsed="true"] .sidebar .nav-item[data-tooltip]::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__credit-footer[data-tooltip]::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__footer [data-tooltip]::after {
+    display: block;
+    left: calc(100% + 0.65rem);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    white-space: nowrap;
+  }
+
+  [data-sidebar-collapsed="true"] .sidebar .nav-item[data-tooltip]:hover::after,
+  [data-sidebar-collapsed="true"] .sidebar .nav-item[data-tooltip]:focus-visible::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__credit-footer[data-tooltip]:hover::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__credit-footer[data-tooltip]:focus-visible::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__footer [data-tooltip]:hover::after,
+  [data-sidebar-collapsed="true"] .sidebar .sidebar__footer [data-tooltip]:focus-visible::after {
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+@media (hover: none) {
+  [data-tooltip]::after {
+    display: none !important;
+  }
+}
+
+/* ── Palette Picker Popover & Swatches ── */
+.palette-picker-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.palette-popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 95;
+  min-width: 15.25rem;
+  padding: 0.55rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--glass-solid);
+  box-shadow: var(--elev-3);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  animation: wela-popover-in 200ms var(--spring-smooth) both;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .palette-popover {
+    background-color: oklch(from var(--surface-2) l c h / 0.86);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+  }
+}
+
+@keyframes wela-popover-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.palette-popover__title {
+  padding: 0.22rem 0.55rem 0.35rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 0.15rem;
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.48rem 0.6rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  text-align: left;
+  transition-property: background-color, border-color, transform;
+  transition-duration: var(--dur-micro);
+}
+
+.palette-option:hover {
+  background-color: var(--surface-subtle);
+}
+
+.palette-option.is-active {
+  background-color: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+
+.palette-swatch {
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid oklch(1 0 0 / 0.9);
+  box-shadow: var(--elev-1);
+}
 
 /* ── Toast & 5-Second Undo Toast Stack ── */
 .toast-stack {
@@ -643,13 +1078,13 @@ dialog.wela-drawer[open] {
   gap: 0.75rem;
   padding: 0.8rem 1rem;
   border-radius: var(--radius-md);
-  background-color: oklch(0.24 0.018 175);
-  color: oklch(0.96 0.006 175);
+  background-color: oklch(0.24 0.022 var(--brand-hue));
+  color: oklch(0.96 0.006 var(--brand-hue));
   box-shadow: var(--elev-3);
   font-size: var(--text-sm);
   line-height: 1.5;
   overflow: hidden;
-  animation: wela-toast-in 220ms var(--ease-enter) both;
+  animation: wela-toast-in 240ms var(--spring-smooth) both;
 }
 
 .toast--ok     { border-left: 3px solid var(--festive); }
@@ -702,8 +1137,8 @@ dialog.wela-drawer[open] {
 }
 
 .state-box__icon {
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -729,7 +1164,7 @@ dialog.wela-drawer[open] {
   line-height: var(--leading-body);
 }
 
-/* ── Wide Sticky Tables (Fixed Layout, border-collapse: separate) ── */
+/* ── Wide Sticky Tables (Fixed Layout, border-collapse: separate, ZERO cell blur) ── */
 .table-scroll-frame {
   overflow-x: auto;
   max-height: 64dvh;

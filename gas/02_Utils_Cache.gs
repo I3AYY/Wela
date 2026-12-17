@@ -386,6 +386,79 @@ var DATE_ONLY_COLUMNS = {
   RefDate: true
 };
 
+var syncedHeadersThisExec_ = {};
+
+/**
+ * Checks Row 1 of `sheet` once per execution and appends any missing columns
+ * from `SHEET_HEADERS[sheetName]` at the right end (bold #E6F4F1 header + '@' text format).
+ * Ensures existing v1.0.0 Google Sheets self-migrate safely without data loss.
+ */
+function ensureSheetHeadersSynced_(sheet, sheetName) {
+  if (!sheet || !sheetName) return;
+  if (syncedHeadersThisExec_[sheetName]) return;
+
+  var expectedHeaders = SHEET_HEADERS[sheetName];
+  if (!expectedHeaders || !expectedHeaders.length) {
+    syncedHeadersThisExec_[sheetName] = true;
+    return;
+  }
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  var firstRow = (lastRow >= 1 && lastCol >= 1)
+    ? sheet.getRange(1, 1, 1, lastCol).getValues()[0]
+    : [];
+
+  var nextCol = firstRow.length;
+  while (nextCol > 0 && String(firstRow[nextCol - 1] || '').trim() === '') {
+    nextCol--;
+  }
+
+  if (nextCol === 0) {
+    var headerRange = sheet.getRange(1, 1, 1, expectedHeaders.length);
+    headerRange.setValues([expectedHeaders]);
+    headerRange.setFontWeight('bold');
+    headerRange.setBackground('#E6F4F1');
+    headerRange.setFontColor('#183A37');
+    if (sheet.getFrozenRows() < 1) {
+      sheet.setFrozenRows(1);
+    }
+    formatTextCellsForRange_(sheet, sheetName, 2, Math.max(sheet.getMaxRows() - 1, 1));
+    syncedHeadersThisExec_[sheetName] = true;
+    return;
+  }
+
+  var existingMap = {};
+  for (var i = 0; i < nextCol; i++) {
+    var hName = String(firstRow[i] || '').trim();
+    if (hName) existingMap[hName] = true;
+  }
+
+  var textCols = SHEET_TEXT_COLUMNS[sheetName] || [];
+  var textColSet = {};
+  for (var t = 0; t < textCols.length; t++) {
+    textColSet[textCols[t]] = true;
+  }
+
+  var maxRows = Math.max(sheet.getMaxRows(), 2);
+  for (var k = 0; k < expectedHeaders.length; k++) {
+    var colName = expectedHeaders[k];
+    if (!existingMap[colName]) {
+      nextCol++;
+      var cell = sheet.getRange(1, nextCol);
+      cell.setValue(colName);
+      cell.setFontWeight('bold');
+      cell.setBackground('#E6F4F1');
+      cell.setFontColor('#183A37');
+      if (textColSet[colName] && maxRows >= 2) {
+        sheet.getRange(2, nextCol, maxRows - 1, 1).setNumberFormat('@');
+      }
+    }
+  }
+
+  syncedHeadersThisExec_[sheetName] = true;
+}
+
 function getSheetOrThrow_(sheetName) {
   var ss = getSpreadsheet_();
   var sheet = ss.getSheetByName(sheetName);
@@ -482,6 +555,7 @@ function appendSheetRow_(sheetName, rowObj) {
 function appendSheetRows_(sheetName, rowObjs) {
   if (!rowObjs || !rowObjs.length) return [];
   var sheet = getSheetOrThrow_(sheetName);
+  ensureSheetHeadersSynced_(sheet, sheetName);
   var headers = SHEET_HEADERS[sheetName];
   var startRow = Math.max(sheet.getLastRow() + 1, 2);
   var values = [];
@@ -500,6 +574,7 @@ function appendSheetRows_(sheetName, rowObjs) {
 
 function updateSheetRow_(sheetName, rowIndex, rowObj) {
   var sheet = getSheetOrThrow_(sheetName);
+  ensureSheetHeadersSynced_(sheet, sheetName);
   var headers = SHEET_HEADERS[sheetName];
   var values = [rowObjToArray_(sheetName, rowObj)];
   formatTextCellsForRange_(sheet, sheetName, rowIndex, 1);
@@ -513,6 +588,7 @@ function updateSheetRow_(sheetName, rowIndex, rowObj) {
 function updateSheetRowsByIndex_(sheetName, rowObjs) {
   if (!rowObjs || !rowObjs.length) return;
   var sheet = getSheetOrThrow_(sheetName);
+  ensureSheetHeadersSynced_(sheet, sheetName);
   var headers = SHEET_HEADERS[sheetName];
 
   var sorted = rowObjs.slice().sort(function(a, b) {
@@ -543,6 +619,7 @@ function updateSheetRowsByIndex_(sheetName, rowObjs) {
  */
 function replaceSheetRows_(sheetName, rowObjs) {
   var sheet = getSheetOrThrow_(sheetName);
+  ensureSheetHeadersSynced_(sheet, sheetName);
   var headers = SHEET_HEADERS[sheetName];
   var oldLastRow = sheet.getLastRow();
   var newCount = rowObjs ? rowObjs.length : 0;
@@ -722,6 +799,70 @@ function deptRowToDto_(row) {
   };
 }
 
+function catRowField_(row, pascalKey, camelKey) {
+  if (!row || typeof row !== 'object') return '';
+  if (typeof row[pascalKey] !== 'undefined' && row[pascalKey] !== null) return row[pascalKey];
+  if (camelKey && typeof row[camelKey] !== 'undefined' && row[camelKey] !== null) return row[camelKey];
+  return '';
+}
+
+function effectiveCategoryScopeKey_(catRow) {
+  if (!catRow || typeof catRow !== 'object') return '';
+  var base = String(catRow.BaseCategoryID || catRow.baseCategoryId || '').trim();
+  if (base) return base;
+  return String(catRow.CategoryID || catRow.categoryId || '').trim();
+}
+
+function resolveCategoriesForDepartment_(allCats, deptId) {
+  var list = Array.isArray(allCats) ? allCats : [];
+  var targetDept = String(deptId || '').trim();
+  if (targetDept === 'ALL') targetDept = '';
+
+  var globals = [];
+  var overridesByBase = {};
+  var customRows = [];
+
+  for (var i = 0; i < list.length; i++) {
+    var row = list[i];
+    if (!row) continue;
+    var rowDept = String(catRowField_(row, 'DepartmentID', 'departmentId')).trim();
+    if (rowDept === 'ALL') rowDept = '';
+    var rowBase = String(catRowField_(row, 'BaseCategoryID', 'baseCategoryId')).trim();
+
+    if (!rowDept) {
+      globals.push(row);
+    } else if (targetDept && rowDept === targetDept) {
+      if (rowBase) {
+        overridesByBase[rowBase] = row;
+      } else {
+        customRows.push(row);
+      }
+    }
+  }
+
+  var resolved;
+  if (!targetDept) {
+    resolved = globals.slice();
+  } else {
+    resolved = [];
+    for (var g = 0; g < globals.length; g++) {
+      var gRow = globals[g];
+      var gId = String(catRowField_(gRow, 'CategoryID', 'categoryId')).trim();
+      resolved.push(overridesByBase[gId] ? overridesByBase[gId] : gRow);
+    }
+    for (var c = 0; c < customRows.length; c++) {
+      resolved.push(customRows[c]);
+    }
+  }
+
+  resolved.sort(function(a, b) {
+    var sa = toInt_(catRowField_(a, 'SortOrder', 'sortOrder'), 999);
+    var sb = toInt_(catRowField_(b, 'SortOrder', 'sortOrder'), 999);
+    return sa - sb;
+  });
+  return resolved;
+}
+
 function categoryRowToDto_(row) {
   if (!row) return null;
   return {
@@ -737,7 +878,10 @@ function categoryRowToDto_(row) {
     colorToken: String(row.ColorToken || ''),
     isActive: toBool_(row.IsActive),
     sortOrder: toInt_(row.SortOrder, 0),
-    isSystemDefault: toBool_(row.IsSystemDefault)
+    isSystemDefault: toBool_(row.IsSystemDefault),
+    departmentId: String(row.DepartmentID || ''),
+    baseCategoryId: String(row.BaseCategoryID || ''),
+    quotaScopeKey: effectiveCategoryScopeKey_(row)
   };
 }
 
@@ -841,4 +985,18 @@ function pickPayload_(payload, camelKey, snakeKey, fallback) {
   if (typeof payload[camelKey] !== 'undefined') return payload[camelKey];
   if (snakeKey && typeof payload[snakeKey] !== 'undefined') return payload[snakeKey];
   return fallback;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    effectiveCategoryScopeKey_: effectiveCategoryScopeKey_,
+    resolveCategoriesForDepartment_: resolveCategoriesForDepartment_,
+    categoryRowToDto_: categoryRowToDto_,
+    normalizeDateIso_: normalizeDateIso_,
+    formatThaiDateLabel_: formatThaiDateLabel_,
+    toBool_: toBool_,
+    toInt_: toInt_,
+    toFloat_: toFloat_,
+    pickPayload_: pickPayload_
+  };
 }

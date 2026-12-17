@@ -1,8 +1,11 @@
 /**
- * Wela v1.0.0 — Main Application Bootstrap, Router, Shell, SW Registration & PWA Install Guide
+ * Wela v1.1.0 — Main Application Bootstrap, Router, Shell, Palette/Mini-Rail, SW Registration & PWA Guide
  */
 import {
   APP_VERSION,
+  LAUNCH_DATE_ISO,
+  DEVELOPER_CREDIT,
+  PALETTE_PRESETS,
   captureMagicLinkFromUrl,
   resolveConnection,
   setDemoMode,
@@ -19,18 +22,21 @@ import {
   setState,
   subscribe,
   toggleTheme,
+  setPalette,
+  toggleSidebarCollapsed,
   getAvatarDataUrl,
   saveAvatarsBatch,
 } from './state.js';
-import { escapeHtml, renderAvatarHtml } from './utils.js';
+import { escapeHtml, renderAvatarHtml, computeServiceDuration } from './utils.js';
 import {
   runIntroWithLatencyMask,
+  replayIntroAnimation,
   openModal,
   confirmDialog,
   showToast,
   renderStateBoxHtml,
 } from './ui.js';
-import { getIcon, WELA_LOGO_SVG } from './icons.js';
+import { getIcon, WELA_LOGO_SVG, WELA_MOBILE_LOGO_SVG } from './icons.js';
 import { getDemoRoleAccounts, resetDemoDatabase, toggleDemoQuotaGate } from './mockApi.js';
 import { setInitialAuthView, renderAuthStage } from './modules/auth.js';
 import { mountCalendarView, refreshCalendarMonth, triggerQuickAddBooking } from './modules/calendar.js';
@@ -38,6 +44,7 @@ import { mountDashboardView } from './modules/dashboard.js';
 import { openNotificationsDrawer } from './modules/notifications.js';
 import { mountProfileView } from './modules/profile.js';
 import { mountAdminView, setAdminTab } from './modules/admin.js';
+import { mountAboutView } from './modules/about.js';
 
 let deferredInstallPrompt = null;
 let waitingSw = null;
@@ -69,8 +76,8 @@ async function initApp() {
 
   await runIntroWithLatencyMask({
     initPromise: bootstrapSession(),
-    minMs: 900,
-    maxMs: 2400,
+    minMs: 1550,
+    maxMs: 2600,
   });
 }
 
@@ -147,12 +154,15 @@ async function bootstrapSession() {
     if (me.avatarDataUrl && me.user?.userId) {
       saveAvatarsBatch({ [me.user.userId]: { dataUrl: me.avatarDataUrl, version: me.user.avatarVersion || 1 } });
     }
+    const allCats = me.allCategories || me.categories || [];
+    const deptCats = me.departmentCategories || me.categories || [];
     setState({
       user: me.user,
       orgName: me.orgName || getState().orgName,
       departments: me.departments || getState().departments,
       activeDepartmentId: me.activeDepartmentId || me.user?.departmentId || '',
-      categories: me.categories || [],
+      allCategories: allCats,
+      categories: deptCats,
       unreadCount: Number(me.unreadNotifications || 0),
     });
     renderAuthenticatedShell();
@@ -195,12 +205,21 @@ function renderAuthenticatedShell() {
   const themeIcon = st.theme === 'dark' ? 'sun' : 'moon';
   const themeLabel = st.theme === 'dark' ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด';
   const demoAccounts = st.demoMode ? getDemoRoleAccounts() : [];
+  const collapsedAttr = st.sidebarCollapsed ? 'true' : 'false';
+  const duration = computeServiceDuration(LAUNCH_DATE_ISO);
+  const uptimeText = duration.formattedThai || `${duration.years ?? 0} ปี ${duration.months ?? 0} เดือน ${duration.days ?? 0} วัน`;
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-palette', st.palette || 'prism');
+    document.documentElement.setAttribute('data-sidebar-collapsed', collapsedAttr);
+  }
 
   const navItems = [
     { key: 'calendar', label: 'ปฏิทินเวร–ลา', icon: 'calendar', show: true },
     { key: 'dashboard', label: 'สรุปสถิติ', icon: 'chart', show: true },
     { key: 'admin', label: user.role === 'admin' ? 'จัดการระบบ' : 'จัดการกลุ่มงาน', icon: 'sliders', show: isPrivileged },
     { key: 'profile', label: 'โปรไฟล์ของฉัน', icon: 'user', show: true },
+    { key: 'about', label: 'เกี่ยวกับแอป & คู่มือ', icon: 'bookOpen', show: true },
   ].filter((item) => item.show);
 
   const routeTitles = {
@@ -208,23 +227,44 @@ function renderAuthenticatedShell() {
     dashboard: 'สรุปสถิติ',
     admin: user.role === 'admin' ? 'จัดการระบบ' : 'จัดการกลุ่มงาน',
     profile: 'โปรไฟล์ของฉัน',
+    about: 'เกี่ยวกับแอป & คู่มือ',
   };
 
   root.innerHTML = `
-    <div class="app-shell">
+    <div class="app-shell" data-sidebar-collapsed="${collapsedAttr}">
       <!-- Desktop Sidebar -->
-      <aside class="sidebar no-print" aria-label="เมนูนำทางหลัก">
+      <aside class="sidebar wela-glass no-print" aria-label="เมนูนำทางหลัก">
         <div class="sidebar__brand">
-          <div class="sidebar__brand-mark">${WELA_LOGO_SVG}</div>
-          <div class="sidebar__brand-text">
-            <div class="sidebar__brand-name">Wela · เวลา</div>
-            <div class="sidebar__brand-org thai-clamp-1">${escapeHtml(st.orgName)}</div>
+          <div class="sidebar__brand-main">
+            <div class="sidebar__brand-mark wela-logo-living" title="ดับเบิลคลิกเพื่อเล่นแอนิเมชันเปิดแอป">${WELA_LOGO_SVG}</div>
+            <div class="sidebar__brand-text">
+              <div class="sidebar__brand-name">Wela · เวลา</div>
+              <div class="sidebar__brand-org-wrap" data-tooltip="${escapeHtml(st.orgName)}" tabindex="0">
+                <div class="sidebar__brand-org">${escapeHtml(st.orgName)}</div>
+              </div>
+            </div>
           </div>
+          <button
+            type="button"
+            id="sidebar-collapse-btn"
+            class="btn btn--ghost btn--icon sidebar__toggle-btn"
+            title="${st.sidebarCollapsed ? 'ขยายแถบเมนู' : 'ย่อเป็นแถบไอคอน'}"
+            aria-label="${st.sidebarCollapsed ? 'ขยายแถบเมนู' : 'ย่อเป็นแถบไอคอน'}"
+            aria-expanded="${!st.sidebarCollapsed}"
+          >
+            ${getIcon(st.sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose', 'wela-ico wela-ico--sm')}
+          </button>
         </div>
 
         <nav class="sidebar__nav">
           ${navItems.map((item) => `
-            <button type="button" class="nav-item ${st.route === item.key ? 'is-active' : ''}" data-route="${item.key}">
+            <button
+              type="button"
+              class="nav-item ${st.route === item.key ? 'is-active' : ''}"
+              data-route="${item.key}"
+              data-tooltip="${escapeHtml(item.label)}"
+              aria-label="${escapeHtml(item.label)}"
+            >
               ${getIcon(item.icon, 'wela-ico')}
               <span>${escapeHtml(item.label)}</span>
             </button>
@@ -240,15 +280,32 @@ function renderAuthenticatedShell() {
             </div>
           </div>
           <div class="row">
-            <button type="button" id="sidebar-pwa-btn" class="btn btn--ghost btn--sm flex-safe">
-              ${getIcon('smartphone', 'wela-ico wela-ico--sm')} ติดตั้งแอป
+            <button type="button" id="sidebar-pwa-btn" class="btn btn--ghost btn--sm flex-safe" data-tooltip="ติดตั้งแอป">
+              ${getIcon('smartphone', 'wela-ico wela-ico--sm')} <span>ติดตั้งแอป</span>
             </button>
-            <button type="button" id="sidebar-logout-btn" class="btn btn--ghost btn--sm" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+            <button type="button" id="sidebar-logout-btn" class="btn btn--ghost btn--sm" data-tooltip="ออกจากระบบ" title="ออกจากระบบ" aria-label="ออกจากระบบ">
               ${getIcon('logout', 'wela-ico wela-ico--sm')}
             </button>
           </div>
+          <button
+            type="button"
+            id="sidebar-credit-footer"
+            class="sidebar__credit-footer ${st.route === 'about' ? 'is-active' : ''}"
+            data-route="about"
+            data-tooltip="${escapeHtml(`${DEVELOPER_CREDIT} · v${APP_VERSION}`)}"
+            aria-label="เกี่ยวกับแอปและผู้พัฒนา"
+          >
+            <div class="row" style="gap:0.4rem;">
+              ${getIcon('award', 'wela-ico wela-ico--sm')}
+              <span class="sidebar__credit-detail font-pixel" style="font-weight:700;">v${escapeHtml(APP_VERSION)}</span>
+            </div>
+            <div class="sidebar__credit-detail">
+              <div class="code-id" style="font-size:0.65rem;font-weight:600;">${escapeHtml(DEVELOPER_CREDIT)}</div>
+              <div class="num-tabular text-subtle">ให้บริการแล้ว ${escapeHtml(uptimeText)}</div>
+            </div>
+          </button>
           <div class="sidebar__meta">
-            <span>Wela v${escapeHtml(APP_VERSION)}</span>
+            <span class="font-pixel">v${escapeHtml(APP_VERSION)}</span>
             <span>${st.demoMode ? 'Demo Mode' : 'Live GAS'}</span>
           </div>
         </div>
@@ -295,8 +352,8 @@ function renderAuthenticatedShell() {
         <header class="topbar wela-glass no-print">
           <div class="topbar__left">
             <div class="topbar__mobile-brand">
-              <span style="width:1.95rem;height:1.95rem;flex-shrink:0;">${WELA_LOGO_SVG}</span>
-              <span class="topbar__mobile-wordmark" style="font-family:var(--font-display);font-weight:700;font-size:1rem;">Wela</span>
+              <span style="width:1.95rem;height:1.95rem;flex-shrink:0;">${WELA_MOBILE_LOGO_SVG}</span>
+              <span class="topbar__mobile-wordmark" style="font-family:var(--font-display);font-weight:600;font-size:1rem;">Wela</span>
             </div>
             <h1 id="topbar-title" class="topbar__title" style="font-size:1.1rem;font-weight:600;">${escapeHtml(routeTitles[st.route] || 'Wela')}</h1>
           </div>
@@ -309,8 +366,34 @@ function renderAuthenticatedShell() {
               ${getIcon('bell', 'wela-ico')}
               <span id="topbar-notif-badge" class="notif-dot ${st.unreadCount > 0 ? '' : 'hidden'}">${st.unreadCount > 99 ? '99+' : st.unreadCount}</span>
             </button>
+            <div class="palette-picker-wrap">
+              <button type="button" id="topbar-palette-btn" class="btn btn--ghost btn--icon" title="เปลี่ยนชุดสีพาสเทล" aria-label="เปลี่ยนชุดสีพาสเทล" aria-expanded="false" aria-haspopup="true">
+                ${getIcon('palette', 'wela-ico')}
+              </button>
+              <div id="palette-popover" class="palette-popover hidden" role="menu" aria-label="เลือกชุดสีพาสเทล">
+                <div class="palette-popover__title">ชุดสีพาสเทล (Palette)</div>
+                ${PALETTE_PRESETS.map((p) => `
+                  <button
+                    type="button"
+                    class="palette-option ${st.palette === p.id ? 'is-active' : ''}"
+                    data-palette-id="${escapeHtml(p.id)}"
+                    role="menuitemradio"
+                    aria-checked="${st.palette === p.id}"
+                  >
+                    <span class="row" style="gap:0.55rem;">
+                      <span class="palette-swatch" style="background:linear-gradient(135deg, ${escapeHtml(p.swatch)}, ${escapeHtml(p.accent2)});" aria-hidden="true"></span>
+                      <span>${escapeHtml(p.name)}</span>
+                    </span>
+                    <span class="palette-check">${st.palette === p.id ? getIcon('check', 'wela-ico wela-ico--sm') : ''}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
             <button type="button" id="topbar-theme-btn" class="btn btn--ghost btn--icon" title="${themeLabel}" aria-label="${themeLabel}">
               ${getIcon(themeIcon, 'wela-ico')}
+            </button>
+            <button type="button" id="topbar-about-btn" class="btn btn--ghost btn--icon ${st.route === 'about' ? 'is-active' : ''}" title="เกี่ยวกับแอป & คู่มือ" aria-label="เกี่ยวกับแอป & คู่มือ">
+              ${getIcon('bookOpen', 'wela-ico')}
             </button>
             <button type="button" id="topbar-pwa-btn" class="btn btn--ghost btn--icon" title="คู่มือติดตั้งเป็นแอปบนมือถือ" aria-label="ติดตั้งแอป PWA">
               ${getIcon('smartphone', 'wela-ico')}
@@ -377,16 +460,87 @@ function bindShellEvents(root) {
   root.querySelector('#dock-notif-btn')?.addEventListener('click', () => openNotificationsDrawer());
   root.querySelector('#topbar-notif-btn')?.addEventListener('click', () => openNotificationsDrawer());
 
+  root.querySelector('#topbar-about-btn')?.addEventListener('click', () => {
+    navigateTo('about');
+  });
+
+  root.querySelector('#sidebar-collapse-btn')?.addEventListener('click', () => {
+    const collapsed = toggleSidebarCollapsed();
+    const attr = collapsed ? 'true' : 'false';
+    document.documentElement.setAttribute('data-sidebar-collapsed', attr);
+    root.querySelector('.app-shell')?.setAttribute('data-sidebar-collapsed', attr);
+    const btn = root.querySelector('#sidebar-collapse-btn');
+    if (btn) {
+      btn.innerHTML = getIcon(collapsed ? 'panelLeftOpen' : 'panelLeftClose', 'wela-ico wela-ico--sm');
+      btn.title = collapsed ? 'ขยายแถบเมนู' : 'ย่อเป็นแถบไอคอน';
+      btn.setAttribute('aria-label', btn.title);
+      btn.setAttribute('aria-expanded', String(!collapsed));
+    }
+  });
+
+  root.querySelector('.sidebar__brand-mark')?.addEventListener('dblclick', () => {
+    replayIntroAnimation();
+  });
+
+  const paletteBtn = root.querySelector('#topbar-palette-btn');
+  const palettePop = root.querySelector('#palette-popover');
+  const closePalettePopover = () => {
+    if (!palettePop || palettePop.classList.contains('hidden')) return;
+    palettePop.classList.add('hidden');
+    paletteBtn?.setAttribute('aria-expanded', 'false');
+  };
+  paletteBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!palettePop) return;
+    const willOpen = palettePop.classList.contains('hidden');
+    palettePop.classList.toggle('hidden', !willOpen);
+    paletteBtn.setAttribute('aria-expanded', String(willOpen));
+  });
+  palettePop?.querySelectorAll('[data-palette-id]').forEach((opt) => {
+    opt.addEventListener('click', () => {
+      const id = opt.dataset.paletteId;
+      const next = setPalette(id);
+      closePalettePopover();
+      const preset = PALETTE_PRESETS.find((p) => p.id === next);
+      palettePop.querySelectorAll('[data-palette-id]').forEach((item) => {
+        const active = item.dataset.paletteId === next;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-checked', String(active));
+        const chk = item.querySelector('.palette-check');
+        if (chk) chk.innerHTML = active ? getIcon('check', 'wela-ico wela-ico--sm') : '';
+      });
+      showToast(`เปลี่ยนชุดสีเป็น ${preset?.name || next} แล้ว`, { tone: 'ok' });
+    });
+  });
+
   root.querySelector('#topbar-theme-btn')?.addEventListener('click', () => {
     toggleTheme();
     renderAuthenticatedShell();
     mountCurrentRoute();
   });
 
-  root.querySelector('#topbar-refresh-btn')?.addEventListener('click', async () => {
-    clearSwrCache();
-    await mountCurrentRoute({ forceRefresh: true });
-    showToast('รีเฟรชข้อมูลล่าสุดแล้ว', { tone: 'ok' });
+  root.querySelector('#topbar-refresh-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.classList.add('btn--spinning');
+    try {
+      clearSwrCache();
+      await Promise.all([
+        mountCurrentRoute({ forceRefresh: true }),
+        new Promise((resolve) => setTimeout(resolve, 550)),
+      ]);
+      showToast('รีเฟรชข้อมูลล่าสุดแล้ว', { tone: 'ok' });
+    } catch (err) {
+      showToast(err.message || 'รีเฟรชข้อมูลไม่สำเร็จ', { tone: 'danger' });
+    } finally {
+      if (btn.isConnected) {
+        btn.classList.remove('btn--spinning');
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+      }
+    }
   });
 
   root.querySelector('#sidebar-pwa-btn')?.addEventListener('click', openPwaInstallGuide);
@@ -492,6 +646,8 @@ async function mountCurrentRoute({ forceRefresh = false, adminTab = '' } = {}) {
     });
   } else if (st.route === 'admin') {
     await mountAdminView(stage, { initialTab: adminTab });
+  } else if (st.route === 'about') {
+    await mountAboutView(stage);
   } else {
     if (forceRefresh) {
       await mountCalendarView(stage, {
@@ -589,6 +745,27 @@ function registerGlobalListeners() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+  });
+
+  // Close palette popover cleanly on outside click or Escape (registered once globally)
+  document.addEventListener('click', (e) => {
+    const palettePop = document.getElementById('palette-popover');
+    const paletteBtn = document.getElementById('topbar-palette-btn');
+    if (!palettePop || palettePop.classList.contains('hidden')) return;
+    if (!palettePop.contains(e.target) && !paletteBtn?.contains(e.target)) {
+      palettePop.classList.add('hidden');
+      paletteBtn?.setAttribute('aria-expanded', 'false');
+    }
+  }, { passive: true });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const palettePop = document.getElementById('palette-popover');
+    const paletteBtn = document.getElementById('topbar-palette-btn');
+    if (palettePop && !palettePop.classList.contains('hidden')) {
+      palettePop.classList.add('hidden');
+      paletteBtn?.setAttribute('aria-expanded', 'false');
+    }
   });
 
   // Live lightweight DOM sync for badge & banners

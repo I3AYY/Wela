@@ -2,7 +2,7 @@
   "name": "Wela · ปฏิทินเวรและวันลา",
   "short_name": "Wela",
   "description": "ปฏิทินลงเวร จองวันลา และไปราชการร่วมกันสำหรับทีมงานห้องปฏิบัติการทางการแพทย์ (เวร + ลา = เวลา)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#F3FAF8",
-  "theme_color": "#2F8F83",
+  "background_color": "#F3FCFA",
+  "theme_color": "#1FB8A6",
   "lang": "th",
   "dir": "ltr",
   "categories": [

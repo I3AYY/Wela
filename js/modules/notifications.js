@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — In-App Notification Center Drawer
+ * Wela v1.1.0 — In-App Notification Center Drawer
  */
 import { apiCall } from '../api.js';
 import { setState } from '../state.js';
@@ -92,6 +92,7 @@ export async function openNotificationsDrawer() {
     renderList(items);
 
     markAllBtn?.addEventListener('click', async () => {
+      markAllBtn.disabled = true;
       try {
         await apiCall('notifications.markRead', { markAll: true });
         items.forEach((n) => { n.isRead = true; });
@@ -100,6 +101,8 @@ export async function openNotificationsDrawer() {
         showToast('อ่านการแจ้งเตือนทั้งหมดแล้ว', { tone: 'ok' });
       } catch (err) {
         showToast(err.message || 'ไม่สามารถอัปเดตสถานะได้', { tone: 'danger' });
+      } finally {
+        if (markAllBtn.isConnected) markAllBtn.disabled = false;
       }
     });
   } catch (err) {

@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Admin & Head Management Console (`data-archetype="dashboard"`)
+ * Wela v1.1.0 — Admin & Head Management Console (`data-archetype="dashboard"`)
  *
  * Scoped cleanly by RBAC:
  * - Head & Admin: Quotas + SpecificDate Overrides (clears Quota Gate) & Audit Logs (Head sees own only; Admin sees all)
@@ -14,12 +14,16 @@ import {
   formatThaiDate,
   formatThaiDateTime,
   generateQrSvg,
+  qrSvgToPngBlob,
   copyTextToClipboard,
   downloadCsvFile,
+  effectiveCategoryScopeKey,
+  resolveCategoriesForDepartment,
 } from '../utils.js';
 import {
   openModal,
   confirmDialog,
+  withLoadingModal,
   showToast,
   renderMorphButtonHtml,
   runWithMorphButton,
@@ -30,8 +34,25 @@ import { getIcon } from '../icons.js';
 let activeTab = 'quotas';
 let activeContainer = null;
 let selectedQuotaDeptId = '';
+let selectedCatDeptId = '';
+let selectedCatGroupFilter = 'all';
 let userStatusFilter = 'all';
 let cachedAdminHolidays = null;
+
+async function syncAllCategoriesFromMe() {
+  clearSwrCache('auth_me');
+  const me = await apiCall('auth.me', {}, { swrKey: 'auth_me' });
+  const st = getState();
+  const activeDeptId = st.activeDepartmentId || st.user?.departmentId || '';
+  const allCats = me.allCategories || me.categories || [];
+  const deptCats = me.departmentCategories || resolveCategoriesForDepartment(allCats, activeDeptId);
+  setState({
+    allCategories: allCats,
+    categories: deptCats,
+    departments: me.departments || st.departments,
+  });
+  return me;
+}
 
 export function setAdminTab(tab) {
   activeTab = tab;
@@ -150,7 +171,11 @@ async function renderQuotasTab(stage) {
   const dept = res.department || {};
   const defaults = res.defaults || [];
   const overrides = res.overrides || [];
-  const shiftCats = (st.categories || []).filter((c) => c.groupType === 'shift' && c.isActive !== false);
+  const allCatsPool = st.allCategories?.length ? st.allCategories : (st.categories || []);
+  const resolvedDeptCats = resolveCategoriesForDepartment(allCatsPool, deptId);
+  const shiftCats = Array.isArray(res.shiftCategories)
+    ? res.shiftCategories
+    : resolvedDeptCats.filter((c) => c.groupType === 'shift' && c.isActive !== false);
 
   const getLimit = (scope) => {
     const found = defaults.find((q) => q.scopeKey === scope || (scope === 'LEAVE_POOL' && q.scopeKey === 'leave'));
@@ -159,7 +184,8 @@ async function renderQuotasTab(stage) {
 
   const scopeLabel = (scope) => {
     if (scope === 'LEAVE_POOL' || scope === 'leave') return 'โควต้าลารวมต่อวัน (Leave Pool)';
-    const cat = (st.categories || []).find((c) => c.categoryId === scope);
+    const cat = resolvedDeptCats.find((c) => effectiveCategoryScopeKey(c) === scope || c.categoryId === scope)
+      || allCatsPool.find((c) => effectiveCategoryScopeKey(c) === scope || c.categoryId === scope);
     return cat ? `เวร: ${cat.name}` : scope;
   };
 
@@ -199,13 +225,16 @@ async function renderQuotasTab(stage) {
             <input id="q-leave-pool" name="LEAVE_POOL" type="number" min="0" max="50" class="input num-tabular" value="${getLimit('LEAVE_POOL')}" required ${st.offline ? 'disabled' : ''}>
             <span class="field__hint">นับรวมลาป่วย ลากิจ ลาพักผ่อน (ครึ่งวันนับกินโควต้า 1 คิว แต่สถิตินับ 0.5 วัน)</span>
           </div>
-          ${shiftCats.map((sc) => `
-            <div class="field">
-              <label class="field__label" for="q-${escapeHtml(sc.categoryId)}">เวร: ${escapeHtml(sc.name)} (คน/วัน)</label>
-              <input id="q-${escapeHtml(sc.categoryId)}" name="${escapeHtml(sc.categoryId)}" type="number" min="0" max="50" class="input num-tabular" value="${getLimit(sc.categoryId)}" required ${st.offline ? 'disabled' : ''}>
-              <span class="field__hint">${escapeHtml(sc.timeRange || '')} · ${sc.dayRule === 'holiday' ? 'เฉพาะวันหยุด' : 'วันทำการ'}</span>
-            </div>
-          `).join('')}
+          ${shiftCats.map((sc) => {
+            const scopeKey = effectiveCategoryScopeKey(sc);
+            return `
+              <div class="field">
+                <label class="field__label" for="q-${escapeHtml(scopeKey)}">เวร: ${escapeHtml(sc.name)} (คน/วัน)</label>
+                <input id="q-${escapeHtml(scopeKey)}" name="${escapeHtml(scopeKey)}" type="number" min="0" max="50" class="input num-tabular" value="${getLimit(scopeKey)}" required ${st.offline ? 'disabled' : ''}>
+                <span class="field__hint">${escapeHtml(sc.timeRange || '')} · ${sc.dayRule === 'holiday' ? 'เฉพาะวันหยุด' : 'วันทำการ'}</span>
+              </div>
+            `;
+          }).join('')}
         </div>
         <div class="row" style="justify-content:flex-end;">
           ${renderMorphButtonHtml({
@@ -236,7 +265,10 @@ async function renderQuotasTab(stage) {
             <label class="field__label" for="ovr-scope">ขอบเขตโควต้า *</label>
             <select id="ovr-scope" name="scopeKey" class="select" ${st.offline ? 'disabled' : ''}>
               <option value="LEAVE_POOL">โควต้าลารวมต่อวัน</option>
-              ${shiftCats.map((sc) => `<option value="${escapeHtml(sc.categoryId)}">เวร: ${escapeHtml(sc.name)}</option>`).join('')}
+              ${shiftCats.map((sc) => {
+                const scopeKey = effectiveCategoryScopeKey(sc);
+                return `<option value="${escapeHtml(scopeKey)}">เวร: ${escapeHtml(sc.name)}</option>`;
+              }).join('')}
             </select>
           </div>
           <div class="field">
@@ -494,12 +526,22 @@ async function renderUsersTab(stage) {
 
   const updateUser = async (userId, patch, msg) => {
     try {
-      await apiCall('admin.users.update', { userId, ...patch });
-      clearSwrCache('cal_');
-      showToast(msg, { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังอัปเดตข้อมูลผู้ใช้',
+          subtitle: 'กำลังบันทึกการเปลี่ยนแปลงสิทธิ์และสถานะ...',
+          successTitle: 'บันทึกสำเร็จ',
+          errorTitle: 'อัปเดตผู้ใช้ไม่สำเร็จ',
+        },
+        async () => {
+          await apiCall('admin.users.update', { userId, ...patch });
+          clearSwrCache('cal_');
+          showToast(msg, { tone: 'ok' });
+        }
+      );
       await renderUsersTab(stage);
-    } catch (err) {
-      showToast(err.message || 'อัปเดตผู้ใช้ไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      await renderUsersTab(stage);
     }
   };
 
@@ -526,7 +568,15 @@ async function renderUsersTab(stage) {
       });
       if (!ok) return;
       try {
-        const res = await apiCall('admin.users.resetPassword', { userId: btn.dataset.userReset });
+        const res = await withLoadingModal(
+          {
+            title: 'กำลังรีเซ็ตรหัสผ่าน',
+            subtitle: 'กำลังสร้างรหัสผ่านชั่วคราวและยกเลิกเซสชันเดิม...',
+            successTitle: 'ออกรหัสผ่านชั่วคราวแล้ว',
+            errorTitle: 'รีเซ็ตรหัสผ่านไม่สำเร็จ',
+          },
+          () => apiCall('admin.users.resetPassword', { userId: btn.dataset.userReset })
+        );
         const tempPw = res.temporaryPassword || res.tempPassword || 'Wela2570!';
         openModal({
           title: 'รหัสผ่านชั่วคราวใหม่',
@@ -549,8 +599,8 @@ async function renderUsersTab(stage) {
             });
           },
         });
-      } catch (err) {
-        showToast(err.message || 'รีเซ็ตรหัสผ่านไม่สำเร็จ', { tone: 'danger' });
+      } catch {
+        // Error already displayed by withLoadingModal
       }
     });
   });
@@ -568,12 +618,12 @@ async function renderDepartmentsTab(stage) {
       <form id="dept-add-form" class="surface-panel form-grid" style="align-items:end;">
         <div class="field">
           <label class="field__label" for="new-dept-name">เพิ่มกลุ่มงานใหม่ *</label>
-          <input id="new-dept-name" name="name" class="input" placeholder="เช่น กลุ่มงานโลหิตวิทยา" required ${st.offline ? 'disabled' : ''}>
+          <input id="new-dept-name" name="name" class="input" placeholder="เช่น กลุ่มงานพยาธิวิทยากายวิภาค" required ${st.offline ? 'disabled' : ''}>
         </div>
         <div class="field">
           <label class="field__label" for="new-dept-code">รหัสย่อ *</label>
           <div class="row">
-            <input id="new-dept-code" name="code" class="input code-id flex-safe" placeholder="HEME" required ${st.offline ? 'disabled' : ''}>
+            <input id="new-dept-code" name="code" class="input code-id flex-safe" placeholder="ANATPATH" required ${st.offline ? 'disabled' : ''}>
             <button type="submit" class="btn btn--primary" ${st.offline ? 'disabled' : ''}>${getIcon('plus', 'wela-ico wela-ico--sm')} เพิ่มกลุ่มงาน</button>
           </div>
         </div>
@@ -604,15 +654,25 @@ async function renderDepartmentsTab(stage) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     try {
-      const res = await apiCall('admin.departments.save', {
-        name: String(fd.get('name')).trim(),
-        code: String(fd.get('code')).trim().toUpperCase(),
-      });
-      if (res.departments) setState({ departments: res.departments });
-      showToast('เพิ่มกลุ่มงานเรียบร้อยแล้ว (อย่าลืมตั้งค่าโควต้าของกลุ่มงานใหม่)', { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังเพิ่มกลุ่มงานใหม่',
+          subtitle: 'กำลังบันทึกข้อมูลกลุ่มงานและสร้างรายการเริ่มต้น...',
+          successTitle: 'เพิ่มกลุ่มงานสำเร็จ',
+          errorTitle: 'บันทึกกลุ่มงานไม่สำเร็จ',
+        },
+        async () => {
+          const res = await apiCall('admin.departments.save', {
+            name: String(fd.get('name')).trim(),
+            code: String(fd.get('code')).trim().toUpperCase(),
+          });
+          if (res.departments) setState({ departments: res.departments });
+          showToast('เพิ่มกลุ่มงานเรียบร้อยแล้ว (อย่าลืมตั้งค่าโควต้าของกลุ่มงานใหม่)', { tone: 'ok' });
+        }
+      );
       await renderDepartmentsTab(stage);
-    } catch (err) {
-      showToast(err.message || 'บันทึกกลุ่มงานไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      // Error already displayed by withLoadingModal
     }
   });
 
@@ -621,16 +681,26 @@ async function renderDepartmentsTab(stage) {
       const target = depts.find((d) => d.departmentId === cb.dataset.deptActive);
       if (!target) return;
       try {
-        const res = await apiCall('admin.departments.save', {
-          departmentId: target.departmentId,
-          name: target.name,
-          code: target.code,
-          isActive: cb.checked,
-        });
-        if (res.departments) setState({ departments: res.departments });
-        showToast('อัปเดตสถานะกลุ่มงานแล้ว', { tone: 'ok' });
-      } catch (err) {
-        showToast(err.message || 'อัปเดตไม่สำเร็จ', { tone: 'danger' });
+        await withLoadingModal(
+          {
+            title: 'กำลังอัปเดตสถานะกลุ่มงาน',
+            subtitle: `กำลังปรับสถานะของ ${target.name}...`,
+            successTitle: 'อัปเดตสถานะแล้ว',
+            errorTitle: 'อัปเดตกลุ่มงานไม่สำเร็จ',
+          },
+          async () => {
+            const res = await apiCall('admin.departments.save', {
+              departmentId: target.departmentId,
+              name: target.name,
+              code: target.code,
+              isActive: cb.checked,
+            });
+            if (res.departments) setState({ departments: res.departments });
+            showToast('อัปเดตสถานะกลุ่มงานแล้ว', { tone: 'ok' });
+          }
+        );
+      } catch {
+        cb.checked = !cb.checked;
       }
     });
   });
@@ -640,17 +710,74 @@ async function renderDepartmentsTab(stage) {
    TAB 5: Categories CRUD (Shifts, Leaves, Duties — Admin Only)
    ========================================================================== */
 async function renderCategoriesTab(stage) {
-  const st = getState();
-  const cats = st.categories || [];
+  let st = getState();
+  if (!st.allCategories?.length) {
+    await syncAllCategoriesFromMe();
+    st = getState();
+  }
+  const depts = st.departments || [];
+  if (!selectedCatDeptId) {
+    selectedCatDeptId = st.activeDepartmentId || st.user?.departmentId || depts[0]?.departmentId || 'ALL';
+  }
+  if (selectedCatDeptId !== 'ALL' && !depts.some((d) => d.departmentId === selectedCatDeptId)) {
+    selectedCatDeptId = depts[0]?.departmentId || 'ALL';
+  }
+
+  const deptScope = selectedCatDeptId === 'ALL' ? '' : selectedCatDeptId;
+  const targetDept = depts.find((d) => d.departmentId === deptScope);
+  const allCats = st.allCategories?.length ? st.allCategories : (st.categories || []);
+  const resolvedCats = resolveCategoriesForDepartment(allCats, deptScope);
+  const visibleCats = resolvedCats.filter(
+    (c) => selectedCatGroupFilter === 'all' || c.groupType === selectedCatGroupFilter
+  );
+
+  const dayRuleLabel = (rule) => {
+    if (rule === 'workday') return 'วันทำการ';
+    if (rule === 'holiday') return 'วันหยุด';
+    return 'ทุกวัน';
+  };
 
   stage.innerHTML = `
     <div class="stack">
+      <!-- Department Selector + Group Filter Bar -->
+      <section class="surface-panel stack stack--sm">
+        <div class="row row--between row--wrap" style="gap:0.75rem;">
+          <div class="row row--wrap" style="gap:0.5rem;">
+            <label class="field__label" for="cat-dept-sel">จัดการประเภทสำหรับกลุ่มงาน:</label>
+            <select id="cat-dept-sel" class="select" style="width:auto;min-width:15rem;">
+              <option value="ALL" ${selectedCatDeptId === 'ALL' ? 'selected' : ''}>ค่าเริ่มต้นกลาง (ใช้ร่วมกันทุกกลุ่มงาน)</option>
+              ${depts.map((d) => `
+                <option value="${escapeHtml(d.departmentId)}" ${selectedCatDeptId === d.departmentId ? 'selected' : ''}>
+                  ${escapeHtml(d.name)} (${escapeHtml(d.code)})
+                </option>
+              `).join('')}
+            </select>
+          </div>
+          <div class="pill-group" role="group" aria-label="กรองตามหมวดหมู่">
+            <button type="button" class="pill ${selectedCatGroupFilter === 'all' ? 'is-active' : ''}" data-cat-grp="all" aria-pressed="${selectedCatGroupFilter === 'all'}">ทั้งหมด (${resolvedCats.length})</button>
+            <button type="button" class="pill ${selectedCatGroupFilter === 'shift' ? 'is-active' : ''}" data-cat-grp="shift" aria-pressed="${selectedCatGroupFilter === 'shift'}">เวร</button>
+            <button type="button" class="pill ${selectedCatGroupFilter === 'leave' ? 'is-active' : ''}" data-cat-grp="leave" aria-pressed="${selectedCatGroupFilter === 'leave'}">ลา</button>
+            <button type="button" class="pill ${selectedCatGroupFilter === 'duty' ? 'is-active' : ''}" data-cat-grp="duty" aria-pressed="${selectedCatGroupFilter === 'duty'}">ไปราชการ</button>
+          </div>
+        </div>
+        <p class="field__hint">
+          ${selectedCatDeptId === 'ALL'
+            ? 'กำลังแก้ไข <strong>ค่าเริ่มต้นกลาง</strong> — การเปลี่ยนแปลงมีผลกับทุกกลุ่มงานที่ยังไม่ได้ปรับแต่งแยกเฉพาะ'
+            : `กำลังจัดการสำหรับ <strong>${escapeHtml(targetDept?.name || selectedCatDeptId)}</strong> — การแก้ไขหรือสลับเปิด/ปิดค่าเริ่มต้นกลางจะสร้างการปรับแต่งเฉพาะกลุ่มงานนี้โดยไม่กระทบกลุ่มงานอื่น`}
+        </p>
+      </section>
+
       <form id="cat-add-form" class="surface-panel stack">
-        <h3>เพิ่มประเภทเวร / ลา / ไปราชการ</h3>
+        <div class="row row--between row--wrap" style="gap:0.5rem;">
+          <h3>เพิ่มประเภทเวร / ลา / ไปราชการ</h3>
+          ${selectedCatDeptId === 'ALL'
+            ? `<span class="badge badge--neutral">เพิ่มเป็นค่าเริ่มต้นกลาง (ใช้ร่วมกันทุกกลุ่มงาน)</span>`
+            : `<span class="badge badge--brand">เพิ่มเฉพาะกลุ่มงาน: ${escapeHtml(targetDept?.name || selectedCatDeptId)}</span>`}
+        </div>
         <div class="form-grid">
           <div class="field">
             <label class="field__label" for="cat-grp">หมวดหมู่ *</label>
-            <select id="cat-grp" name="groupType" class="select">
+            <select id="cat-grp" name="groupType" class="select" ${st.offline ? 'disabled' : ''}>
               <option value="shift">เวรปฏิบัติงาน (shift)</option>
               <option value="leave">ประเภทการลา (leave)</option>
               <option value="duty">ไปราชการ / อบรม (duty)</option>
@@ -658,102 +785,303 @@ async function renderCategoriesTab(stage) {
           </div>
           <div class="field">
             <label class="field__label" for="cat-name">ชื่อเต็ม *</label>
-            <input id="cat-name" name="name" class="input" placeholder="เช่น เวรดึก / ลาพิเศษ" required>
+            <input id="cat-name" name="name" class="input" placeholder="เช่น เวรเตรียมชิ้นเนื้อ / ลาพิเศษ" required ${st.offline ? 'disabled' : ''}>
           </div>
           <div class="field">
             <label class="field__label" for="cat-short">ชื่อย่อบนปฏิทิน *</label>
-            <input id="cat-short" name="shortLabel" class="input" placeholder="เช่น เวรดึก" required>
+            <input id="cat-short" name="shortLabel" class="input" placeholder="เช่น ชิ้นเนื้อ" required ${st.offline ? 'disabled' : ''}>
           </div>
           <div class="field">
             <label class="field__label" for="cat-time">ช่วงเวลา (สำหรับเวร)</label>
-            <input id="cat-time" name="timeRange" class="input" placeholder="เช่น 00:00–08:00">
+            <input id="cat-time" name="timeRange" class="input" placeholder="เช่น 00:00–08:00" ${st.offline ? 'disabled' : ''}>
+          </div>
+          <div class="field">
+            <label class="field__label" for="cat-dayrule">กฎวันลงรายการ</label>
+            <select id="cat-dayrule" name="dayRule" class="select" ${st.offline ? 'disabled' : ''}>
+              <option value="all">ทุกวัน (all)</option>
+              <option value="workday">เฉพาะวันทำการ (workday)</option>
+              <option value="holiday">เฉพาะวันหยุด (holiday)</option>
+            </select>
           </div>
         </div>
         <div class="row row--wrap" style="gap:1rem;font-size:var(--text-sm);">
-          <label class="row"><input type="checkbox" name="consumesQuota" checked> กินโควต้า</label>
-          <label class="row"><input type="checkbox" name="allowHalfDay"> อนุญาตครึ่งวัน</label>
-          <label class="row"><input type="checkbox" name="countsHolidays"> นับรวมวันหยุด</label>
+          <label class="row"><input type="checkbox" name="consumesQuota" checked ${st.offline ? 'disabled' : ''}> กินโควต้า</label>
+          <label class="row"><input type="checkbox" name="allowHalfDay" ${st.offline ? 'disabled' : ''}> อนุญาตครึ่งวัน</label>
+          <label class="row"><input type="checkbox" name="countsHolidays" ${st.offline ? 'disabled' : ''}> นับรวมวันหยุด</label>
           <button type="submit" class="btn btn--primary btn--sm" style="margin-left:auto;" ${st.offline ? 'disabled' : ''}>${getIcon('plus', 'wela-ico wela-ico--sm')} เพิ่มประเภท</button>
         </div>
       </form>
 
       <div class="table-scroll-frame">
         <table class="wela-table">
-          <colgroup><col style="width:13%;"><col style="width:29%;"><col style="width:14%;"><col style="width:11%;"><col style="width:11%;"><col style="width:11%;"><col style="width:11%;"></colgroup>
+          <colgroup>
+            <col style="width:10%;">
+            <col style="width:26%;">
+            <col style="width:12%;">
+            <col style="width:9%;">
+            <col style="width:9%;">
+            <col style="width:9%;">
+            <col style="width:9%;">
+            <col style="width:16%;">
+          </colgroup>
           <thead>
             <tr>
               <th>กลุ่ม</th>
-              <th>ชื่อประเภท</th>
+              <th>ชื่อประเภท / ที่มา</th>
               <th>เวลา/เงื่อนไข</th>
               <th>กินโควต้า</th>
               <th>ครึ่งวัน</th>
               <th>นับวันหยุด</th>
               <th>เปิดใช้</th>
+              <th>จัดการ</th>
             </tr>
           </thead>
           <tbody>
-            ${cats.map((c) => `
-              <tr>
-                <td><span class="badge badge--${c.groupType}">${c.groupType === 'shift' ? 'เวร' : c.groupType === 'duty' ? 'ไปราชการ' : 'ลา'}</span></td>
-                <td><strong>${escapeHtml(c.name)}</strong> <span class="text-subtle">(${escapeHtml(c.shortLabel)})</span></td>
-                <td style="font-size:var(--text-xs);">${escapeHtml(c.timeRange || c.dayRule)}</td>
-                <td><input type="checkbox" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="consumesQuota" ${c.consumesQuota ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
-                <td><input type="checkbox" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="allowHalfDay" ${c.allowHalfDay ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
-                <td><input type="checkbox" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="countsHolidays" ${c.countsHolidays ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
-                <td><input type="checkbox" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="isActive" ${c.isActive !== false ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
-              </tr>
-            `).join('')}
+            ${visibleCats.map((c) => {
+              const isOverride = Boolean(c.departmentId && c.baseCategoryId);
+              const isDeptCustom = Boolean(c.departmentId && !c.baseCategoryId);
+              const originBadge = isOverride
+                ? '<span class="badge badge--standby">ปรับแต่งเฉพาะกลุ่มงาน</span>'
+                : isDeptCustom
+                  ? '<span class="badge badge--brand">เฉพาะกลุ่มงานนี้</span>'
+                  : '<span class="badge badge--neutral">ค่าเริ่มต้นกลาง</span>';
+              return `
+                <tr>
+                  <td><span class="badge badge--${c.groupType}">${c.groupType === 'shift' ? 'เวร' : c.groupType === 'duty' ? 'ไปราชการ' : 'ลา'}</span></td>
+                  <td>
+                    <div><strong>${escapeHtml(c.name)}</strong> <span class="text-subtle">(${escapeHtml(c.shortLabel)})</span></div>
+                    <div style="margin-top:0.2rem;">${originBadge}</div>
+                  </td>
+                  <td style="font-size:var(--text-xs);">${escapeHtml(c.timeRange || dayRuleLabel(c.dayRule))}</td>
+                  <td><input type="checkbox" role="switch" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="consumesQuota" ${c.consumesQuota ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
+                  <td><input type="checkbox" role="switch" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="allowHalfDay" ${c.allowHalfDay ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
+                  <td><input type="checkbox" role="switch" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="countsHolidays" ${c.countsHolidays ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
+                  <td><input type="checkbox" role="switch" class="wela-switch" data-cat-flag="${escapeHtml(c.categoryId)}" data-flag="isActive" ${c.isActive !== false ? 'checked' : ''} ${st.offline ? 'disabled' : ''}></td>
+                  <td>
+                    <div class="row row--wrap" style="gap:0.25rem;">
+                      <button type="button" class="btn btn--ghost btn--sm" data-cat-edit="${escapeHtml(c.categoryId)}" ${st.offline ? 'disabled' : ''} title="แก้ไขประเภท">
+                        ${getIcon('edit', 'wela-ico wela-ico--sm')} แก้ไข
+                      </button>
+                      ${isOverride ? `
+                        <button type="button" class="btn btn--soft btn--sm" data-cat-reset="${escapeHtml(c.categoryId)}" ${st.offline ? 'disabled' : ''} title="คืนค่าเริ่มต้นกลาง">
+                          ${getIcon('rotateCcw', 'wela-ico wela-ico--sm')} คืนค่าเริ่มต้น
+                        </button>
+                      ` : ''}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
           </tbody>
         </table>
       </div>
     </div>
   `;
 
+  stage.querySelector('#cat-dept-sel')?.addEventListener('change', (e) => {
+    selectedCatDeptId = e.target.value;
+    renderCategoriesTab(stage);
+  });
+
+  stage.querySelectorAll('[data-cat-grp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedCatGroupFilter = btn.dataset.catGrp;
+      renderCategoriesTab(stage);
+    });
+  });
+
   stage.querySelector('#cat-add-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     try {
-      const res = await apiCall('admin.categories.save', {
-        groupType: String(fd.get('groupType')),
-        name: String(fd.get('name')).trim(),
-        shortLabel: String(fd.get('shortLabel')).trim(),
-        timeRange: String(fd.get('timeRange') || '').trim(),
-        consumesQuota: fd.get('consumesQuota') === 'on',
-        allowHalfDay: fd.get('allowHalfDay') === 'on',
-        countsHolidays: fd.get('countsHolidays') === 'on',
-      });
-      if (res.categories) setState({ categories: res.categories });
-      clearSwrCache('cal_');
-      showToast('เพิ่มประเภทเรียบร้อยแล้ว', { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังเพิ่มประเภทรายการ',
+          subtitle: 'กำลังบันทึกและอัปเดตข้อมูลประเภทเวร–ลา...',
+          successTitle: 'เพิ่มประเภทสำเร็จ',
+          errorTitle: 'เพิ่มประเภทไม่สำเร็จ',
+        },
+        async () => {
+          await apiCall('admin.categories.save', {
+            departmentId: deptScope,
+            groupType: String(fd.get('groupType')),
+            name: String(fd.get('name')).trim(),
+            shortLabel: String(fd.get('shortLabel')).trim(),
+            timeRange: String(fd.get('timeRange') || '').trim(),
+            dayRule: String(fd.get('dayRule') || 'all'),
+            consumesQuota: fd.get('consumesQuota') === 'on',
+            allowHalfDay: fd.get('allowHalfDay') === 'on',
+            countsHolidays: fd.get('countsHolidays') === 'on',
+          });
+          clearSwrCache('cal_');
+          await syncAllCategoriesFromMe();
+          showToast('เพิ่มประเภทเรียบร้อยแล้ว', { tone: 'ok' });
+        }
+      );
       await renderCategoriesTab(stage);
-    } catch (err) {
-      showToast(err.message || 'เพิ่มประเภทไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      // Error already displayed by withLoadingModal
     }
   });
 
   stage.querySelectorAll('[data-cat-flag]').forEach((cb) => {
     cb.addEventListener('change', async () => {
-      const cat = cats.find((c) => c.categoryId === cb.dataset.catFlag);
+      const cat = resolvedCats.find((c) => c.categoryId === cb.dataset.catFlag);
       if (!cat) return;
       try {
-        const res = await apiCall('admin.categories.save', {
-          categoryId: cat.categoryId,
-          groupType: cat.groupType,
-          name: cat.name,
-          shortLabel: cat.shortLabel,
-          timeRange: cat.timeRange || '',
-          dayRule: cat.dayRule || 'all',
-          countsHolidays: cat.countsHolidays,
-          allowHalfDay: cat.allowHalfDay,
-          consumesQuota: cat.consumesQuota,
-          isActive: cat.isActive !== false,
-          [cb.dataset.flag]: cb.checked,
-        });
-        if (res.categories) setState({ categories: res.categories });
-        clearSwrCache('cal_');
-        showToast('บันทึกการตั้งค่าประเภทแล้ว', { tone: 'ok' });
-      } catch (err) {
-        showToast(err.message || 'บันทึกไม่สำเร็จ', { tone: 'danger' });
+        await withLoadingModal(
+          {
+            title: 'กำลังบันทึกการตั้งค่าประเภท',
+            subtitle: `${cat.name}...`,
+            successTitle: 'บันทึกการตั้งค่าแล้ว',
+            errorTitle: 'บันทึกไม่สำเร็จ',
+            autoCloseMs: 1100,
+          },
+          async () => {
+            await apiCall('admin.categories.save', {
+              categoryId: cat.categoryId,
+              departmentId: deptScope,
+              groupType: cat.groupType,
+              name: cat.name,
+              shortLabel: cat.shortLabel,
+              timeRange: cat.timeRange || '',
+              dayRule: cat.dayRule || 'all',
+              countsHolidays: cat.countsHolidays,
+              allowHalfDay: cat.allowHalfDay,
+              consumesQuota: cat.consumesQuota,
+              isActive: cat.isActive !== false,
+              [cb.dataset.flag]: cb.checked,
+            });
+            clearSwrCache('cal_');
+            await syncAllCategoriesFromMe();
+            showToast('บันทึกการตั้งค่าประเภทแล้ว', { tone: 'ok' });
+          }
+        );
+        await renderCategoriesTab(stage);
+      } catch {
+        cb.checked = !cb.checked;
+      }
+    });
+  });
+
+  stage.querySelectorAll('[data-cat-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = resolvedCats.find((c) => c.categoryId === btn.dataset.catEdit);
+      if (!cat) return;
+      openModal({
+        title: `แก้ไขประเภท: ${cat.name}`,
+        icon: 'edit',
+        size: 'sm',
+        bodyHtml: `
+          <form id="cat-edit-modal-form" class="stack">
+            <div class="field">
+              <label class="field__label" for="edit-cat-name">ชื่อเต็ม *</label>
+              <input id="edit-cat-name" name="name" class="input" value="${escapeHtml(cat.name)}" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="edit-cat-short">ชื่อย่อบนปฏิทิน *</label>
+              <input id="edit-cat-short" name="shortLabel" class="input" value="${escapeHtml(cat.shortLabel)}" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="edit-cat-time">ช่วงเวลา (สำหรับเวร)</label>
+              <input id="edit-cat-time" name="timeRange" class="input" value="${escapeHtml(cat.timeRange || '')}" placeholder="เช่น 08:00–16:00">
+            </div>
+            <div class="field">
+              <label class="field__label" for="edit-cat-rule">กฎวันลงรายการ</label>
+              <select id="edit-cat-rule" name="dayRule" class="select">
+                <option value="all" ${(cat.dayRule || 'all') === 'all' ? 'selected' : ''}>ทุกวัน (all)</option>
+                <option value="workday" ${cat.dayRule === 'workday' ? 'selected' : ''}>เฉพาะวันทำการ (workday)</option>
+                <option value="holiday" ${cat.dayRule === 'holiday' ? 'selected' : ''}>เฉพาะวันหยุด (holiday)</option>
+              </select>
+            </div>
+            <div class="row row--wrap" style="gap:0.9rem;font-size:var(--text-sm);">
+              <label class="row"><input type="checkbox" name="consumesQuota" ${cat.consumesQuota ? 'checked' : ''}> กินโควต้า</label>
+              <label class="row"><input type="checkbox" name="allowHalfDay" ${cat.allowHalfDay ? 'checked' : ''}> ครึ่งวัน</label>
+              <label class="row"><input type="checkbox" name="countsHolidays" ${cat.countsHolidays ? 'checked' : ''}> นับวันหยุด</label>
+              <label class="row"><input type="checkbox" name="isActive" ${cat.isActive !== false ? 'checked' : ''}> เปิดใช้</label>
+            </div>
+          </form>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn--secondary" data-modal-close>ยกเลิก</button>
+          <button type="submit" form="cat-edit-modal-form" class="btn btn--primary">${getIcon('check', 'wela-ico wela-ico--sm')} บันทึกการแก้ไข</button>
+        `,
+        onMount: (dlg, close) => {
+          dlg.querySelector('#cat-edit-modal-form')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const fd = new FormData(ev.currentTarget);
+            try {
+              await withLoadingModal(
+                {
+                  title: 'กำลังบันทึกการแก้ไขประเภท',
+                  subtitle: `${String(fd.get('name')).trim()}...`,
+                  successTitle: 'บันทึกการแก้ไขแล้ว',
+                  errorTitle: 'แก้ไขประเภทไม่สำเร็จ',
+                },
+                async () => {
+                  await apiCall('admin.categories.save', {
+                    categoryId: cat.categoryId,
+                    departmentId: deptScope,
+                    groupType: cat.groupType,
+                    name: String(fd.get('name')).trim(),
+                    shortLabel: String(fd.get('shortLabel')).trim(),
+                    timeRange: String(fd.get('timeRange') || '').trim(),
+                    dayRule: String(fd.get('dayRule') || 'all'),
+                    consumesQuota: fd.get('consumesQuota') === 'on',
+                    allowHalfDay: fd.get('allowHalfDay') === 'on',
+                    countsHolidays: fd.get('countsHolidays') === 'on',
+                    isActive: fd.get('isActive') === 'on',
+                  });
+                  clearSwrCache('cal_');
+                  await syncAllCategoriesFromMe();
+                  close();
+                  showToast('บันทึกการแก้ไขประเภทเรียบร้อยแล้ว', { tone: 'ok' });
+                }
+              );
+              await renderCategoriesTab(stage);
+            } catch {
+              // Error already displayed by withLoadingModal
+            }
+          });
+        },
+      });
+    });
+  });
+
+  stage.querySelectorAll('[data-cat-reset]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const cat = resolvedCats.find((c) => c.categoryId === btn.dataset.catReset);
+      if (!cat) return;
+      const ok = await confirmDialog({
+        title: 'คืนค่าเริ่มต้นกลาง',
+        message: `ต้องการลบการปรับแต่งเฉพาะกลุ่มงานของ "${cat.name}" และกลับไปใช้ค่าเริ่มต้นกลางใช่หรือไม่?`,
+        confirmText: 'คืนค่าเริ่มต้น',
+        tone: 'danger',
+        icon: 'rotateCcw',
+      });
+      if (!ok) return;
+      try {
+        await withLoadingModal(
+          {
+            title: 'กำลังคืนค่าเริ่มต้นกลาง',
+            subtitle: `กำลังกู้คืนค่าเริ่มต้นสำหรับ ${cat.name}...`,
+            successTitle: 'คืนค่าเริ่มต้นแล้ว',
+            errorTitle: 'คืนค่าเริ่มต้นไม่สำเร็จ',
+          },
+          async () => {
+            await apiCall('admin.categories.save', {
+              categoryId: cat.categoryId,
+              departmentId: deptScope,
+              resetToDefault: true,
+            });
+            clearSwrCache('cal_');
+            await syncAllCategoriesFromMe();
+            showToast('คืนค่าเริ่มต้นกลางเรียบร้อยแล้ว', { tone: 'ok' });
+          }
+        );
+        await renderCategoriesTab(stage);
+      } catch {
+        // Error already displayed by withLoadingModal
       }
     });
   });
@@ -833,15 +1161,24 @@ async function renderHolidaysTab(stage) {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const res = await apiCall('admin.holidays.syncNow', {});
-      clearSwrCache('cal_');
-      const total = res.totalCount ?? res.totalHolidays ?? 0;
-      const preserved = res.preservedAdminCount ?? res.adminPreserved ?? 0;
-      showToast(`ซิงก์วันหยุดไทยสำเร็จ (${total} รายการ · คงวันหยุดของ Admin ${preserved} รายการ)`, { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังซิงก์วันหยุดไทย',
+          subtitle: 'กำลังดึงวันหยุดจาก Google Thai Holidays โดยไม่ทับวันที่ Admin ตั้ง...',
+          successTitle: 'ซิงก์วันหยุดสำเร็จ',
+          errorTitle: 'ซิงก์วันหยุดไม่สำเร็จ',
+        },
+        async () => {
+          const res = await apiCall('admin.holidays.syncNow', {});
+          clearSwrCache('cal_');
+          const total = res.totalCount ?? res.totalHolidays ?? 0;
+          const preserved = res.preservedAdminCount ?? res.adminPreserved ?? 0;
+          showToast(`ซิงก์วันหยุดไทยสำเร็จ (${total} รายการ · คงวันหยุดของ Admin ${preserved} รายการ)`, { tone: 'ok' });
+        }
+      );
       await renderHolidaysTab(stage);
-    } catch (err) {
+    } catch {
       btn.disabled = false;
-      showToast(err.message || 'ซิงก์วันหยุดไม่สำเร็จ', { tone: 'danger' });
     }
   });
 
@@ -849,17 +1186,27 @@ async function renderHolidaysTab(stage) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     try {
-      const saved = await apiCall('admin.holidays.save', {
-        date: String(fd.get('date')),
-        title: String(fd.get('title')).trim(),
-        holidayKind: String(fd.get('holidayKind')),
-      });
-      if (Array.isArray(saved.holidays)) cachedAdminHolidays = saved.holidays;
-      clearSwrCache('cal_');
-      showToast('บันทึกวันหยุดเรียบร้อยแล้ว (ซิงก์อัตโนมัติจะไม่เขียนทับรายการนี้)', { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังบันทึกวันหยุด',
+          subtitle: 'กำลังอัปเดตรายการวันหยุดในปฏิทิน...',
+          successTitle: 'บันทึกวันหยุดแล้ว',
+          errorTitle: 'บันทึกวันหยุดไม่สำเร็จ',
+        },
+        async () => {
+          const saved = await apiCall('admin.holidays.save', {
+            date: String(fd.get('date')),
+            title: String(fd.get('title')).trim(),
+            holidayKind: String(fd.get('holidayKind')),
+          });
+          if (Array.isArray(saved.holidays)) cachedAdminHolidays = saved.holidays;
+          clearSwrCache('cal_');
+          showToast('บันทึกวันหยุดเรียบร้อยแล้ว (ซิงก์อัตโนมัติจะไม่เขียนทับรายการนี้)', { tone: 'ok' });
+        }
+      );
       await renderHolidaysTab(stage);
-    } catch (err) {
-      showToast(err.message || 'บันทึกวันหยุดไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      // Error already displayed by withLoadingModal
     }
   });
 
@@ -873,13 +1220,23 @@ async function renderHolidaysTab(stage) {
       });
       if (!ok) return;
       try {
-        const delRes = await apiCall('admin.holidays.save', { holidayId: btn.dataset.delHol, delete: true });
-        if (Array.isArray(delRes.holidays)) cachedAdminHolidays = delRes.holidays;
-        clearSwrCache('cal_');
-        showToast('ลบวันหยุดเรียบร้อยแล้ว', { tone: 'ok' });
+        await withLoadingModal(
+          {
+            title: 'กำลังลบวันหยุด',
+            subtitle: 'กำลังอัปเดตปฏิทิน...',
+            successTitle: 'ลบวันหยุดแล้ว',
+            errorTitle: 'ลบวันหยุดไม่สำเร็จ',
+          },
+          async () => {
+            const delRes = await apiCall('admin.holidays.save', { holidayId: btn.dataset.delHol, delete: true });
+            if (Array.isArray(delRes.holidays)) cachedAdminHolidays = delRes.holidays;
+            clearSwrCache('cal_');
+            showToast('ลบวันหยุดเรียบร้อยแล้ว', { tone: 'ok' });
+          }
+        );
         await renderHolidaysTab(stage);
-      } catch (err) {
-        showToast(err.message || 'ลบไม่สำเร็จ', { tone: 'danger' });
+      } catch {
+        // Error already displayed by withLoadingModal
       }
     });
   });
@@ -927,6 +1284,9 @@ async function renderSettingsTab(stage) {
               <button type="button" id="btn-download-qr" class="btn btn--secondary btn--sm">
                 ${getIcon('download', 'wela-ico wela-ico--sm')} ดาวน์โหลด QR (.svg)
               </button>
+              <button type="button" id="btn-download-qr-png" class="btn btn--secondary btn--sm">
+                ${getIcon('download', 'wela-ico wela-ico--sm')} ดาวน์โหลด QR (.png)
+              </button>
               <button type="button" id="btn-print-qr" class="btn btn--ghost btn--sm">
                 ${getIcon('printer', 'wela-ico wela-ico--sm')} พิมพ์ใบแปะห้องแล็บ
               </button>
@@ -948,7 +1308,7 @@ async function renderSettingsTab(stage) {
         <h3>การตั้งค่าองค์กรและการแจ้งเตือน</h3>
 
         <div class="field">
-          <label class="field__label" for="set-org-name">ชื่อโรงพยาบาล / หน่วยงาน *</label>
+          <label class="field__label" for="set-org-name">ชื่อหน่วยงาน / องค์กร (เช่น โรงพยาบาล, บริษัท) *</label>
           <input id="set-org-name" name="orgName" class="input" value="${escapeHtml(cfg.orgName || '')}" required ${st.offline ? 'disabled' : ''}>
         </div>
 
@@ -1024,6 +1384,22 @@ async function renderSettingsTab(stage) {
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 400);
   });
 
+  stage.querySelector('#btn-download-qr-png')?.addEventListener('click', async () => {
+    try {
+      const blob = await qrSvgToPngBlob(qrSvg, 640);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'wela-magic-link-qr.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
+      showToast('ดาวน์โหลด QR Code (.png) เรียบร้อยแล้ว', { tone: 'ok' });
+    } catch (err) {
+      showToast(err.message || 'สร้างไฟล์ PNG ไม่สำเร็จ', { tone: 'danger' });
+    }
+  });
+
   stage.querySelector('#btn-print-qr')?.addEventListener('click', () => window.print());
 
   stage.querySelector('#org-settings-form')?.addEventListener('submit', async (e) => {
@@ -1040,23 +1416,43 @@ async function renderSettingsTab(stage) {
     if (rawToken) payload.telegramBotToken = rawToken;
 
     await runWithMorphButton(btn, async () => {
-      const saved = await apiCall('admin.settings.save', payload);
-      setState({ orgName: saved.orgName || payload.orgName });
-      showToast('บันทึกการตั้งค่าองค์กรเรียบร้อยแล้ว', { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังบันทึกการตั้งค่าองค์กร',
+          subtitle: 'กำลังอัปเดตชื่อองค์กรและการตั้งค่าการแจ้งเตือน...',
+          successTitle: 'บันทึกการตั้งค่าสำเร็จ',
+          errorTitle: 'บันทึกการตั้งค่าไม่สำเร็จ',
+        },
+        async () => {
+          const saved = await apiCall('admin.settings.save', payload);
+          setState({ orgName: saved.orgName || payload.orgName });
+          showToast('บันทึกการตั้งค่าองค์กรเรียบร้อยแล้ว', { tone: 'ok' });
+        }
+      );
       await renderSettingsTab(stage);
-    }).catch((err) => showToast(err.message || 'บันทึกไม่สำเร็จ', { tone: 'danger' }));
+    }).catch(() => {});
   });
 
   stage.querySelector('#btn-test-notify')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const res = await apiCall('admin.settings.testNotify', {});
-      showToast(res.message || 'ส่งการแจ้งเตือนทดสอบเรียบร้อยแล้ว', { tone: 'ok' });
-    } catch (err) {
-      showToast(err.message || 'ทดสอบแจ้งเตือนไม่สำเร็จ', { tone: 'danger' });
+      await withLoadingModal(
+        {
+          title: 'กำลังทดสอบส่งการแจ้งเตือน',
+          subtitle: 'กำลังส่งข้อความทดสอบไปยังช่องทางที่เปิดใช้งาน...',
+          successTitle: 'ส่งการแจ้งเตือนทดสอบสำเร็จ',
+          errorTitle: 'ทดสอบแจ้งเตือนไม่สำเร็จ',
+        },
+        async () => {
+          const res = await apiCall('admin.settings.testNotify', {});
+          showToast(res.message || 'ส่งการแจ้งเตือนทดสอบเรียบร้อยแล้ว', { tone: 'ok' });
+        }
+      );
+    } catch {
+      // Error already displayed by withLoadingModal
     } finally {
-      btn.disabled = false;
+      if (btn.isConnected) btn.disabled = false;
     }
   });
 }

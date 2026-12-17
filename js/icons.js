@@ -1,33 +1,103 @@
 /**
- * Wela v1.0.0 — Brand Marks & Zero-Emoji Inline Duotone SVG Registry
- * Palette: "ศิลาดล & แสงเช้า" (Celadon Mint-Teal H~175° + Warm Coral-Peach H~38°)
+ * Wela v1.1.0 — Brand Marks, Animated Intro Logo, Pixel Art SVGs & Zero-Emoji Duotone Icon Registry
+ * Theme: "Luminous Pastel Prism" (Aqua-Mint + Sunrise Coral-Peach + Cerulean + Lavender)
  * Optical keyline: 24×24 viewBox, stroke-width 1.75, round caps/joins, theme-adaptive CSS vars.
  */
 
-const LOGO_MARK_INNER = `
-  <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="12" fill="var(--brand-soft, #E6F6F1)" stroke="var(--brand, #2A9D8F)" stroke-opacity="0.22" stroke-width="1.25"/>
-  <circle cx="24" cy="24" r="18.6" fill="var(--surface-2, var(--bg-elevated, #FFFFFF))" fill-opacity="0.62" stroke="var(--brand, #2A9D8F)" stroke-opacity="0.26" stroke-width="1.15"/>
-  <line x1="24" y1="7.1" x2="24" y2="8.5" stroke="var(--leave, #E78A68)" stroke-width="1.55" stroke-linecap="round"/>
-  <line x1="39.5" y1="24" x2="40.9" y2="24" stroke="var(--brand, #2A9D8F)" stroke-opacity="0.56" stroke-width="1.45" stroke-linecap="round"/>
-  <line x1="24" y1="39.5" x2="24" y2="40.9" stroke="var(--brand, #2A9D8F)" stroke-opacity="0.56" stroke-width="1.45" stroke-linecap="round"/>
-  <line x1="7.1" y1="24" x2="8.5" y2="24" stroke="var(--brand, #2A9D8F)" stroke-opacity="0.56" stroke-width="1.45" stroke-linecap="round"/>
-  <path d="M 11.40 19.00 L 14.72 30.62 A 2.60 2.60 0 0 0 19.56 31.03 L 22.20 25.55 A 2.00 2.00 0 0 1 25.80 25.55 L 28.44 31.03 A 2.60 2.60 0 0 0 33.28 30.62 L 36.60 19.00" stroke="var(--brand, #2A9D8F)" stroke-width="3.85" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="24" cy="24.55" r="2.05" fill="var(--brand, #2A9D8F)"/>
-  <circle cx="24" cy="24.55" r="0.98" fill="var(--surface-2, var(--bg-elevated, #F7FCFA))"/>
-  <path d="M 24 11.3 C 25.4 13.05 26.2 14.9 26.2 16.55 C 26.2 18.2 25.15 19.6 24 20.55 C 22.85 19.6 21.8 18.2 21.8 16.55 C 21.8 14.9 22.6 13.05 24 11.3 Z" fill="var(--leave, #E78A68)"/>
+function buildLogoInner(prefix) {
+  return `
+  <defs>
+    <linearGradient id="${prefix}-bg" x1="4" y1="3" x2="44" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--logo-bg-1, #F3FFFC)"/>
+      <stop offset="50%" stop-color="var(--logo-bg-2, #D8FAF1)"/>
+      <stop offset="100%" stop-color="var(--logo-bg-3, #DFEBFF)"/>
+    </linearGradient>
+    <radialGradient id="${prefix}-aura" cx="24" cy="13" r="23" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--logo-aura, #FFE5D6)" stop-opacity="0.92"/>
+      <stop offset="68%" stop-color="var(--logo-aura, #FFE5D6)" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="${prefix}-rim" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--logo-rim-1, #4AE0CB)" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="var(--logo-rim-2, #82B9FF)" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="var(--logo-rim-3, #B79BFF)" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="${prefix}-w" x1="11" y1="18" x2="37" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--logo-w-1, #19C6B2)"/>
+      <stop offset="55%" stop-color="var(--logo-w-2, #17A89E)"/>
+      <stop offset="100%" stop-color="var(--logo-w-3, #3E8FF5)"/>
+    </linearGradient>
+    <linearGradient id="${prefix}-hand" x1="24" y1="10.8" x2="24" y2="20.7" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--logo-hand-1, #FFAA85)"/>
+      <stop offset="100%" stop-color="var(--logo-hand-2, #F26A7B)"/>
+    </linearGradient>
+  </defs>
+
+  <rect class="wela-anim-squircle" x="1.25" y="1.25" width="45.5" height="45.5" rx="13" fill="url(#${prefix}-bg)"/>
+  <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="13" fill="url(#${prefix}-aura)"/>
+  <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="13" stroke="url(#${prefix}-rim)" stroke-width="1.35"/>
+  <path d="M 10 3.2 H 38" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="1.1" stroke-linecap="round"/>
+
+  <circle class="wela-anim-dial" cx="24" cy="24" r="18.6" fill="var(--logo-dial, #FFFFFF)" fill-opacity="0.70" stroke="url(#${prefix}-rim)" stroke-width="1.15"/>
+
+  <g class="wela-anim-ticks">
+    <line x1="24" y1="6.9" x2="24" y2="8.6" stroke="var(--logo-hand-2, #F26A7B)" stroke-width="1.65" stroke-linecap="round"/>
+    <line x1="39.4" y1="24" x2="41.1" y2="24" stroke="var(--logo-w-1, #19C6B2)" stroke-opacity="0.78" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="24" y1="39.4" x2="24" y2="41.1" stroke="var(--logo-w-3, #3E8FF5)" stroke-opacity="0.78" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="6.9" y1="24" x2="8.6" y2="24" stroke="var(--logo-rim-3, #9D84F7)" stroke-opacity="0.78" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <path class="wela-anim-w" pathLength="100" d="M 11.40 19.00 L 14.72 30.62 A 2.60 2.60 0 0 0 19.56 31.03 L 22.20 25.55 A 2.00 2.00 0 0 1 25.80 25.55 L 28.44 31.03 A 2.60 2.60 0 0 0 33.28 30.62 L 36.60 19.00" stroke="url(#${prefix}-w)" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path class="wela-anim-hand" d="M 24 10.9 C 25.55 12.8 26.35 14.8 26.35 16.55 C 26.35 18.25 25.2 19.7 24 20.65 C 22.8 19.7 21.65 18.25 21.65 16.55 C 21.65 14.8 22.45 12.8 24 10.9 Z" fill="url(#${prefix}-hand)"/>
+
+  <g class="wela-anim-pivot">
+    <circle cx="24" cy="24.55" r="2.15" fill="url(#${prefix}-w)"/>
+    <circle cx="24" cy="24.55" r="1.0" fill="#FFFFFF"/>
+  </g>
+
+  <g class="wela-anim-spark">
+    <path d="M 36.4 9.8 L 37.05 11.55 L 38.8 12.2 L 37.05 12.85 L 36.4 14.6 L 35.75 12.85 L 34.0 12.2 L 35.75 11.55 Z" fill="var(--logo-spark, #FFB088)"/>
+    <circle cx="12.2" cy="11.8" r="1.05" fill="var(--logo-rim-3, #B79BFF)" fill-opacity="0.85"/>
+  </g>
 `.trim();
+}
 
 /**
- * Geometric Clock-Petal "W" brand mark (48×48).
- * Adapts automatically to Light & Dark mode via OKLCH CSS variables with safe hex fallbacks.
+ * Geometric Clock-Petal "W" Jewel Pastel Brand Mark (48×48).
+ * Adapts to Light/Dark & Pastel Palettes via OKLCH CSS variables with luminous fallbacks.
  */
-export const WELA_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" class="wela-logo-mark" aria-hidden="true" focusable="false">${LOGO_MARK_INNER}</svg>`;
+export const WELA_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" class="wela-logo-mark" aria-hidden="true" focusable="false">${buildLogoInner('wela-lg')}</svg>`;
+
+/**
+ * Mobile Topbar Logo Mark with isolated <defs> IDs ('wela-mob-*') so a hidden desktop
+ * sidebar (`display: none`) never shadows SVG gradient definitions on small viewports.
+ */
+export const WELA_MOBILE_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" class="wela-logo-mark" aria-hidden="true" focusable="false">${buildLogoInner('wela-mob')}</svg>`;
+
+/**
+ * Multi-stage Animated Clock-Petal "W" Logo for Intro Curtain & About Hero.
+ * Targets CSS classes: .wela-anim-squircle, .wela-anim-dial, .wela-anim-ticks,
+ * .wela-anim-w, .wela-anim-hand, .wela-anim-pivot, .wela-anim-spark.
+ */
+export const WELA_LOGO_ANIMATED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" class="wela-logo-mark wela-logo-animated" aria-hidden="true" focusable="false">${buildLogoInner('wela-an')}</svg>`;
 
 /**
  * Thai-Modern horizontal brand lockup combining Clock-Petal "W" + "Wela · เวลา".
- * Preserves generous vertical headroom for Thai glyphs and zero positive Thai letter-spacing.
+ * Uses Mitr + IBM Plex Sans Thai display pairing with zero positive Thai letter-spacing.
  */
-export const WELA_WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 48" fill="none" class="wela-wordmark" role="img" aria-label="Wela · เวลา"><g>${LOGO_MARK_INNER}</g><text x="58" y="31.5" fill="var(--text-primary, var(--ink-1, #193734))" font-family="'Anuphan', 'IBM Plex Sans Thai', system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.02em">Wela</text><circle cx="119.5" cy="24.5" r="2.6" fill="var(--leave, #E78A68)"/><text x="129" y="31.5" fill="var(--brand, #2A9D8F)" font-family="'Anuphan', 'IBM Plex Sans Thai', system-ui, sans-serif" font-size="21" font-weight="600" letter-spacing="0">เวลา</text></svg>`;
+export const WELA_WORDMARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 202 48" fill="none" class="wela-wordmark" role="img" aria-label="Wela · เวลา"><g>${buildLogoInner('wela-wm')}</g><text x="58" y="31.5" fill="var(--ink-1, #193734)" font-family="'Mitr', 'IBM Plex Sans Thai', system-ui, sans-serif" font-size="22" font-weight="600" letter-spacing="-0.015em">Wela</text><circle cx="121.5" cy="24.5" r="2.7" fill="var(--accent-2, #F26A7B)"/><text x="131" y="31.5" fill="var(--brand-ink, #147E73)" font-family="'Mitr', 'IBM Plex Sans Thai', system-ui, sans-serif" font-size="21" font-weight="600" letter-spacing="0">เวลา</text></svg>`;
+
+/* ==========================================================================
+   Crisp Pixel Art Inline SVGs (< 1 KB each, shape-rendering="crispEdges")
+   ========================================================================== */
+
+export const PIXEL_CLOCK_MASCOT_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" class="px-art" aria-hidden="true" focusable="false"><rect x="6" y="1" width="4" height="1" fill="#F26A7B"/><rect x="7" y="2" width="2" height="1" fill="#FF9F7A"/><rect x="4" y="3" width="8" height="1" fill="#17A89E"/><rect x="3" y="4" width="10" height="8" fill="#5CE1CE"/><rect x="2" y="5" width="12" height="6" fill="#5CE1CE"/><rect x="4" y="4" width="8" height="8" fill="#ECFFFC"/><rect x="5" y="5" width="6" height="1" fill="#D5FBF2"/><rect x="5" y="7" width="1" height="2" fill="#193734"/><rect x="10" y="7" width="1" height="2" fill="#193734"/><rect x="4" y="9" width="1" height="1" fill="#FFA4B4"/><rect x="11" y="9" width="1" height="1" fill="#FFA4B4"/><rect x="7" y="9" width="2" height="1" fill="#193734"/><rect x="4" y="12" width="8" height="1" fill="#17A89E"/><rect x="4" y="13" width="2" height="1" fill="#3E8FF5"/><rect x="10" y="13" width="2" height="1" fill="#3E8FF5"/></svg>`;
+
+export const PIXEL_SPARKLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" class="px-art" aria-hidden="true" focusable="false"><rect x="7" y="1" width="2" height="12" fill="#FFAF7B"/><rect x="2" y="6" width="12" height="2" fill="#FFAF7B"/><rect x="6" y="4" width="4" height="6" fill="#FFE6A7"/><rect x="5" y="5" width="6" height="4" fill="#FFE6A7"/><rect x="7" y="6" width="2" height="2" fill="#FFFFFF"/><rect x="12" y="2" width="1" height="3" fill="#82B9FF"/><rect x="11" y="3" width="3" height="1" fill="#82B9FF"/><rect x="2" y="11" width="1" height="3" fill="#C49CFF"/><rect x="1" y="12" width="3" height="1" fill="#C49CFF"/></svg>`;
+
+export const PIXEL_HEART_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" class="px-art" aria-hidden="true" focusable="false"><rect x="3" y="3" width="3" height="1" fill="#F26A7B"/><rect x="10" y="3" width="3" height="1" fill="#F26A7B"/><rect x="2" y="4" width="5" height="2" fill="#FF7B93"/><rect x="9" y="4" width="5" height="2" fill="#FF7B93"/><rect x="3" y="4" width="1" height="1" fill="#FFD3DC"/><rect x="2" y="6" width="12" height="2" fill="#F26A7B"/><rect x="3" y="8" width="10" height="2" fill="#F26A7B"/><rect x="4" y="10" width="8" height="1" fill="#E1566A"/><rect x="5" y="11" width="6" height="1" fill="#E1566A"/><rect x="6" y="12" width="4" height="1" fill="#CC4359"/><rect x="7" y="13" width="2" height="1" fill="#CC4359"/></svg>`;
+
+export const PIXEL_CALENDAR_EMPTY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" shape-rendering="crispEdges" class="px-art" aria-hidden="true" focusable="false"><rect x="5" y="2" width="2" height="2" fill="#17A89E"/><rect x="13" y="2" width="2" height="2" fill="#17A89E"/><rect x="3" y="4" width="14" height="3" fill="#46D6C2"/><rect x="3" y="7" width="14" height="10" fill="#F4FFFC"/><rect x="2" y="4" width="1" height="13" fill="#17A89E"/><rect x="17" y="4" width="1" height="13" fill="#17A89E"/><rect x="3" y="17" width="14" height="1" fill="#17A89E"/><rect x="6" y="10" width="2" height="2" fill="#5E9BFF"/><rect x="12" y="10" width="2" height="2" fill="#5E9BFF"/><rect x="8" y="13" width="4" height="1" fill="#F26A7B"/><rect x="15" y="14" width="1" height="1" fill="#FFB088"/><rect x="5" y="14" width="1" height="1" fill="#C49CFF"/></svg>`;
 
 /**
  * Unified 24×24 Duotone inline SVG icon definitions.
@@ -382,7 +452,6 @@ const ICONS = Object.freeze({
     '<path d="M4.5 6v12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"/>' +
     '<path d="M4.5 12c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3"/>',
 
-  // Useful supplementary UI icons for dropdowns, password visibility, and navigation
   chevronDown:
     '<path d="m6 9.2 6 6 6-6"/>',
 
@@ -436,7 +505,49 @@ const ICONS = Object.freeze({
   inbox:
     '<path class="ico-fill" d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-4.5Z" fill="currentColor" fill-opacity="0.15" stroke="none"/>' +
     '<path d="M5.4 5.2A2 2 0 0 1 7.3 4h9.4a2 2 0 0 1 1.9 1.2l1.9 8.3V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-4.5l1.9-8.3Z"/>' +
-    '<path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5"/>'
+    '<path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5"/>',
+
+  // v1.1.0 New Navigation, Palette, About & Reset Icons
+  panelLeftClose:
+    '<rect class="ico-fill" x="3.5" y="4" width="5.5" height="16" rx="1.5" fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+    '<rect x="3.5" y="4" width="17" height="16" rx="2.2"/>' +
+    '<path d="M9 4v16"/>' +
+    '<path d="m16 9.5-2.5 2.5L16 14.5"/>',
+
+  panelLeftOpen:
+    '<rect class="ico-fill" x="3.5" y="4" width="5.5" height="16" rx="1.5" fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+    '<rect x="3.5" y="4" width="17" height="16" rx="2.2"/>' +
+    '<path d="M9 4v16"/>' +
+    '<path d="m13.5 9.5 2.5 2.5-2.5 2.5"/>',
+
+  palette:
+    '<path class="ico-fill" d="M12 3a9 9 0 0 0-9 9c0 4.6 3.7 8.4 8.3 8.4 1.2 0 2.1-.9 2.1-2 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.1.9-2 2-2h2.4A4.4 4.4 0 0 0 21 9a8.8 8.8 0 0 0-9-6Z" fill="currentColor" fill-opacity="0.15" stroke="none"/>' +
+    '<path d="M12 3a9 9 0 0 0-9 9c0 4.6 3.7 8.4 8.3 8.4 1.2 0 2.1-.9 2.1-2 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.1.9-2 2-2h2.4A4.4 4.4 0 0 0 21 9a8.8 8.8 0 0 0-9-6Z"/>' +
+    '<circle cx="7.8" cy="10.5" r="1" fill="currentColor"/>' +
+    '<circle cx="10.8" cy="7.3" r="1" fill="currentColor"/>' +
+    '<circle cx="15.2" cy="7.6" r="1" fill="currentColor"/>',
+
+  bookOpen:
+    '<path class="ico-fill" d="M3.5 5.5A2.5 2.5 0 0 1 6 3.5h5a1.5 1.5 0 0 1 1 1.4v14.6a2 2 0 0 0-1.5-.6H6a2.5 2.5 0 0 0-2.5 2v-15.4Z" fill="currentColor" fill-opacity="0.15" stroke="none"/>' +
+    '<path class="ico-fill" d="M20.5 5.5A2.5 2.5 0 0 0 18 3.5h-5a1.5 1.5 0 0 0-1 1.4v14.6a2 2 0 0 1 1.5-.6H18a2.5 2.5 0 0 1 2.5 2v-15.4Z" fill="currentColor" fill-opacity="0.10" stroke="none"/>' +
+    '<path d="M12 5a2.5 2.5 0 0 0-2.5-1.5H5.2A1.7 1.7 0 0 0 3.5 5.2v13.1A1.7 1.7 0 0 0 5.2 20h4.3A2.5 2.5 0 0 1 12 21.5a2.5 2.5 0 0 1 2.5-1.5h4.3a1.7 1.7 0 0 0 1.7-1.7V5.2a1.7 1.7 0 0 0-1.7-1.7h-4.3A2.5 2.5 0 0 0 12 5Z"/>' +
+    '<path d="M12 5v16"/>',
+
+  code:
+    '<rect class="ico-fill" x="3.5" y="4.5" width="17" height="15" rx="2.2" fill="currentColor" fill-opacity="0.12" stroke="none"/>' +
+    '<path d="m8.2 8.8-3.7 3.2 3.7 3.2"/>' +
+    '<path d="m15.8 8.8 3.7 3.2-3.7 3.2"/>' +
+    '<path d="m13.2 7.2-2.4 9.6"/>',
+
+  award:
+    '<circle class="ico-fill" cx="12" cy="9" r="5.5" fill="currentColor" fill-opacity="0.16" stroke="none"/>' +
+    '<circle cx="12" cy="9" r="5.5"/>' +
+    '<path d="m9.2 13.8-1.4 7 4.2-2.2 4.2 2.2-1.4-7"/>',
+
+  rotateCcw:
+    '<circle class="ico-fill" cx="12" cy="12" r="7.2" fill="currentColor" fill-opacity="0.10" stroke="none"/>' +
+    '<path d="M4.2 10.5A8 8 0 1 1 6.3 17.7"/>' +
+    '<path d="M3.8 5.5v5h5"/>'
 });
 
 /**

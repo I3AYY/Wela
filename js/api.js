@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — CORS-Safe GAS JSON RPC Transport + Local SWR Cache + Demo Router
+ * Wela v1.1.0 — CORS-Safe GAS JSON RPC Transport + Local SWR Cache + Demo Router
  *
  * - Always uses POST with `Content-Type: text/plain;charset=utf-8` & `redirect: 'follow'`
  *   to avoid CORS OPTIONS preflight rejected by Google Apps Script.
@@ -9,6 +9,7 @@
 import { resolveConnection, STORAGE_KEYS } from './config.js';
 import { getState, setState } from './state.js';
 import { handleMockRpc } from './mockApi.js';
+import { topProgress } from './ui.js';
 
 export const RPC_ACTIONS = Object.freeze([
   'system.status',
@@ -164,108 +165,113 @@ export function setStoredToken(token) {
  * Core RPC call matching GAS backend contract `{ action, token, payload }`.
  */
 export async function apiCall(action, payload = {}, { swrKey = '', timeoutMs = 25000, customApiUrl = '' } = {}) {
-  const conn = resolveConnection();
-  const token = getStoredToken();
-  const isReadOnly = READ_ONLY_ACTIONS.has(action);
-
-  // Demo Mode routes 100% locally
-  if (conn.mode === 'demo' && !customApiUrl) {
-    if (getState().offline && !isReadOnly) {
-      throw new ApiError(
-        'ขณะนี้อยู่ในโหมดออฟไลน์ (อ่านได้อย่างเดียว) กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนบันทึกข้อมูล',
-        'OFFLINE_READ_ONLY'
-      );
-    }
-    const res = await handleMockRpc(action, token || null, payload || {});
-    if (!res || !res.ok) {
-      if (res?.code === 'UNAUTHORIZED' && !action.startsWith('auth.login') && action !== 'auth.register') {
-        unauthorizedHandler?.(res);
-      }
-      throw new ApiError(res?.error || 'เกิดข้อผิดพลาดในโหมดทดลองใช้งาน', res?.code || 'API_ERROR', res);
-    }
-    if (swrKey) writeSwrCache(swrKey, res.data);
-    return res.data;
-  }
-
-  const targetUrl = customApiUrl || conn.apiUrl;
-  if (!targetUrl) {
-    throw new ApiError('ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ขององค์กร', 'UNCONFIGURED');
-  }
-
-  // Offline Read-Only Guard
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    setState({ offline: true });
-    if (!isReadOnly) {
-      throw new ApiError(
-        'ขณะนี้อยู่ในโหมดออฟไลน์ (อ่านได้อย่างเดียว) ไม่สามารถบันทึกหรือแก้ไขข้อมูลได้',
-        'OFFLINE_READ_ONLY'
-      );
-    }
-    const cached = readSwrCache(swrKey);
-    if (cached) return cached.data;
-    throw new ApiError('ขณะนี้ออฟไลน์และยังไม่มีข้อมูลชุดนี้ในแคชของเครื่อง', 'OFFLINE_NO_CACHE');
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
+  topProgress.start();
   try {
-    const response = await fetch(targetUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      redirect: 'follow',
-      signal: controller.signal,
-      body: JSON.stringify({
-        action,
-        token: token || null,
-        payload: payload || {},
-      }),
-    });
+    const conn = resolveConnection();
+    const token = getStoredToken();
+    const isReadOnly = READ_ONLY_ACTIONS.has(action);
 
-    if (!response.ok) {
-      throw new ApiError(`เซิร์ฟเวอร์ตอบกลับผิดปกติ (HTTP ${response.status})`, 'HTTP_ERROR');
-    }
-
-    const text = await response.text();
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new ApiError(
-        'ข้อมูลที่ได้รับจาก Google Apps Script ไม่ใช่ JSON ที่ถูกต้อง กรุณาตรวจสอบสิทธิ์ Deploy (Who has access: Anyone)',
-        'INVALID_JSON'
-      );
-    }
-
-    if (!json || json.ok !== true) {
-      const code = json?.code || 'API_ERROR';
-      if (code === 'UNAUTHORIZED' && !action.startsWith('auth.login') && action !== 'auth.register') {
-        unauthorizedHandler?.(json);
+    // Demo Mode routes 100% locally
+    if (conn.mode === 'demo' && !customApiUrl) {
+      if (getState().offline && !isReadOnly) {
+        throw new ApiError(
+          'ขณะนี้อยู่ในโหมดออฟไลน์ (อ่านได้อย่างเดียว) กรุณาเชื่อมต่ออินเทอร์เน็ตก่อนบันทึกข้อมูล',
+          'OFFLINE_READ_ONLY'
+        );
       }
-      throw new ApiError(json?.error || 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง', code, json);
+      const res = await handleMockRpc(action, token || null, payload || {});
+      if (!res || !res.ok) {
+        if (res?.code === 'UNAUTHORIZED' && !action.startsWith('auth.login') && action !== 'auth.register') {
+          unauthorizedHandler?.(res);
+        }
+        throw new ApiError(res?.error || 'เกิดข้อผิดพลาดในโหมดทดลองใช้งาน', res?.code || 'API_ERROR', res);
+      }
+      if (swrKey) writeSwrCache(swrKey, res.data);
+      return res.data;
     }
 
-    if (swrKey) writeSwrCache(swrKey, json.data);
-    return json.data;
-  } catch (err) {
-    if (err instanceof ApiError) throw err;
-    if (err && err.name === 'AbortError') {
-      throw new ApiError('การเชื่อมต่อใช้เวลานานเกินกำหนด กรุณากดลองใหม่อีกครั้ง', 'TIMEOUT');
+    const targetUrl = customApiUrl || conn.apiUrl;
+    if (!targetUrl) {
+      throw new ApiError('ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ขององค์กร', 'UNCONFIGURED');
     }
-    // Network error fallback to SWR cache for reads
-    if (isReadOnly && swrKey) {
+
+    // Offline Read-Only Guard
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setState({ offline: true });
+      if (!isReadOnly) {
+        throw new ApiError(
+          'ขณะนี้อยู่ในโหมดออฟไลน์ (อ่านได้อย่างเดียว) ไม่สามารถบันทึกหรือแก้ไขข้อมูลได้',
+          'OFFLINE_READ_ONLY'
+        );
+      }
       const cached = readSwrCache(swrKey);
-      if (cached) {
-        setState({ offline: true });
-        return cached.data;
-      }
+      if (cached) return cached.data;
+      throw new ApiError('ขณะนี้ออฟไลน์และยังไม่มีข้อมูลชุดนี้ในแคชของเครื่อง', 'OFFLINE_NO_CACHE');
     }
-    throw new ApiError(
-      'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ URL ขององค์กร',
-      'NETWORK_ERROR'
-    );
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        signal: controller.signal,
+        body: JSON.stringify({
+          action,
+          token: token || null,
+          payload: payload || {},
+        }),
+      });
+
+      if (!response.ok) {
+        throw new ApiError(`เซิร์ฟเวอร์ตอบกลับผิดปกติ (HTTP ${response.status})`, 'HTTP_ERROR');
+      }
+
+      const text = await response.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new ApiError(
+          'ข้อมูลที่ได้รับจาก Google Apps Script ไม่ใช่ JSON ที่ถูกต้อง กรุณาตรวจสอบสิทธิ์ Deploy (Who has access: Anyone)',
+          'INVALID_JSON'
+        );
+      }
+
+      if (!json || json.ok !== true) {
+        const code = json?.code || 'API_ERROR';
+        if (code === 'UNAUTHORIZED' && !action.startsWith('auth.login') && action !== 'auth.register') {
+          unauthorizedHandler?.(json);
+        }
+        throw new ApiError(json?.error || 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง', code, json);
+      }
+
+      if (swrKey) writeSwrCache(swrKey, json.data);
+      return json.data;
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      if (err && err.name === 'AbortError') {
+        throw new ApiError('การเชื่อมต่อใช้เวลานานเกินกำหนด กรุณากดลองใหม่อีกครั้ง', 'TIMEOUT');
+      }
+      // Network error fallback to SWR cache for reads
+      if (isReadOnly && swrKey) {
+        const cached = readSwrCache(swrKey);
+        if (cached) {
+          setState({ offline: true });
+          return cached.data;
+        }
+      }
+      throw new ApiError(
+        'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ URL ขององค์กร',
+        'NETWORK_ERROR'
+      );
+    } finally {
+      clearTimeout(timer);
+    }
   } finally {
-    clearTimeout(timer);
+    topProgress.done();
   }
 }
 

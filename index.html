@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="th" data-theme="light" data-archetype="utility-pwa">
+<html lang="th" data-theme="light" data-palette="prism" data-sidebar-collapsed="false" data-archetype="utility-pwa">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2F8F83" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1B2826" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#1FB8A6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#172428" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Wela (เวร + ลา = เวลา) — ปฏิทินลงเวร จองวันลา และไปราชการร่วมกันสำหรับห้องปฏิบัติการทางการแพทย์">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,19 +16,28 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg">
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 
-  <!-- Google Fonts: Anuphan (Thai-Modern Display) + IBM Plex Sans Thai (4-Tier Safe Body) -->
+  <!-- Google Fonts: Mitr (Display) + IBM Plex Sans Thai (4-Tier Safe Body) + JetBrains Mono + Silkscreen (ASCII Pixel) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Mitr:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 
-  <!-- Anti-FOUC Light/Dark Theme Init -->
+  <!-- Anti-FOUC Theme, Palette & Mini-Rail Init -->
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('wela_theme');
+        var root = document.documentElement;
+        var savedTheme = localStorage.getItem('wela_theme');
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
-        document.documentElement.setAttribute('data-theme', theme);
+        var theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (prefersDark ? 'dark' : 'light');
+        root.setAttribute('data-theme', theme);
+
+        var savedPalette = localStorage.getItem('wela_palette');
+        var palette = savedPalette === 'prism' || savedPalette === 'sakura' || savedPalette === 'mint' ? savedPalette : 'prism';
+        root.setAttribute('data-palette', palette);
+
+        var savedCollapsed = localStorage.getItem('wela_sidebar_collapsed');
+        var isCollapsed = savedCollapsed === '1' || savedCollapsed === 'true';
+        root.setAttribute('data-sidebar-collapsed', isCollapsed ? 'true' : 'false');
       } catch (_) {}
     })();
   </script>
@@ -39,14 +48,27 @@
   <link rel="stylesheet" href="./css/layout.css">
 </head>
 <body>
-  <!-- Latency-Masking Branded Intro Curtain (<= 2.4s, once/session, Tap/Esc/Space skip) -->
+  <!-- Slim Top Request Progress Bar -->
+  <div id="wela-top-progress" class="top-progress" aria-hidden="true"></div>
+
+  <!-- Global Low-CPU Luminous Pastel Ambient Backdrop -->
+  <div id="wela-ambient-bg" class="app-ambient-bg no-print" aria-hidden="true">
+    <div class="app-ambient-orb app-ambient-orb--1"></div>
+    <div class="app-ambient-orb app-ambient-orb--2"></div>
+    <div class="app-ambient-orb app-ambient-orb--3"></div>
+    <div class="app-ambient-scrim"></div>
+  </div>
+
+  <!-- Latency-Masking Branded W-Clock Intro Curtain (<= 2.6s, once/session, Tap/Esc/Space skip) -->
   <div id="intro-curtain" class="intro-curtain" role="status" aria-live="polite" aria-label="กำลังเปิดใช้งาน Wela">
+    <div class="intro-curtain__halo" aria-hidden="true"></div>
     <div class="intro-curtain__inner">
-      <div class="intro-curtain__logo" id="intro-logo-slot">
-        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <rect x="3" y="3" width="42" height="42" rx="13" fill="oklch(0.94 0.035 175)" stroke="oklch(0.54 0.11 175)" stroke-width="2.2"/>
-          <path d="M12.5 16.5L17.8 31.5L24 20.5L30.2 31.5L35.5 16.5" stroke="oklch(0.46 0.11 175)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="24" cy="13.5" r="2.7" fill="oklch(0.64 0.14 38)"/>
+      <div class="intro-curtain__logo rim-glow" id="intro-logo-slot">
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="wela-logo-mark wela-logo-animated" aria-hidden="true">
+          <rect class="wela-anim-squircle" x="1.25" y="1.25" width="45.5" height="45.5" rx="13" fill="#E4FBF5" stroke="#4AE0CB" stroke-width="1.35"/>
+          <circle class="wela-anim-dial" cx="24" cy="24" r="18.6" fill="#FFFFFF" fill-opacity="0.72" stroke="#82B9FF" stroke-opacity="0.55" stroke-width="1.15"/>
+          <path class="wela-anim-w" pathLength="100" d="M 11.40 19.00 L 14.72 30.62 A 2.60 2.60 0 0 0 19.56 31.03 L 22.20 25.55 A 2.00 2.00 0 0 1 25.80 25.55 L 28.44 31.03 A 2.60 2.60 0 0 0 33.28 30.62 L 36.60 19.00" stroke="#17A89E" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="wela-anim-hand" d="M 24 10.9 C 25.55 12.8 26.35 14.8 26.35 16.55 C 26.35 18.25 25.2 19.7 24 20.65 C 22.8 19.7 21.65 18.25 21.65 16.55 C 21.65 14.8 22.45 12.8 24 10.9 Z" fill="#F26A7B"/>
         </svg>
       </div>
       <div class="intro-curtain__title">Wela · เวลา</div>
@@ -61,6 +83,7 @@
   <!-- Global Native <dialog> Mounts (ZERO window.alert / window.confirm) -->
   <dialog id="wela-dialog" class="wela-modal" aria-modal="true"></dialog>
   <dialog id="wela-confirm-dialog" class="wela-modal wela-modal--sm" aria-modal="true"></dialog>
+  <dialog id="wela-alert-dialog" class="wela-modal wela-swal" aria-modal="true"></dialog>
   <dialog id="wela-drawer" class="wela-modal wela-drawer" aria-modal="true"></dialog>
 
   <!-- Toast & Undo Stack -->

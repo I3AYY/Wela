@@ -1,12 +1,14 @@
 /**
- * Wela v1.0.0 — Centralized Reactive Store
- * Holds user, org, departments, activeDepartmentId, categories, monthData,
- * avatarsMap (with version diffing & localStorage caching), filters, theme, offline, demoMode, unreadCount.
+ * Wela v1.1.0 — Centralized Reactive Store
+ * Holds user, org, departments, activeDepartmentId, categories, allCategories, monthData,
+ * avatarsMap (with version diffing & localStorage caching), filters, theme, palette,
+ * sidebarCollapsed, offline, demoMode, unreadCount.
  */
-import { STORAGE_KEYS } from './config.js';
+import { PALETTE_PRESETS, STORAGE_KEYS } from './config.js';
 import { getDefaultCalendarMonth } from './utils.js';
 
 const defaultMonth = getDefaultCalendarMonth();
+const VALID_PALETTES = new Set(PALETTE_PRESETS.map((p) => p.id));
 
 const initialTheme = (() => {
   try {
@@ -14,6 +16,28 @@ const initialTheme = (() => {
     return t === 'dark' ? 'dark' : 'light';
   } catch {
     return 'light';
+  }
+})();
+
+const initialPalette = (() => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.PALETTE);
+    if (saved && VALID_PALETTES.has(saved)) return saved;
+    const attr = document.documentElement.getAttribute('data-palette');
+    if (attr && VALID_PALETTES.has(attr)) return attr;
+    return 'prism';
+  } catch {
+    return 'prism';
+  }
+})();
+
+const initialSidebarCollapsed = (() => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.SIDEBAR_COLLAPSED);
+    if (saved === '1' || saved === 'true') return true;
+    return document.documentElement.getAttribute('data-sidebar-collapsed') === 'true';
+  } catch {
+    return false;
   }
 })();
 
@@ -27,7 +51,7 @@ const initialMobileView = (() => {
 })();
 
 const state = {
-  route: 'calendar', // 'calendar' | 'dashboard' | 'profile' | 'admin'
+  route: 'calendar', // 'calendar' | 'dashboard' | 'profile' | 'admin' | 'about'
   connectionMode: 'unconfigured', // 'unconfigured' | 'live' | 'demo'
   apiUrl: '',
   demoMode: false,
@@ -38,6 +62,7 @@ const state = {
   user: null,
   token: '',
   categories: [],
+  allCategories: [],
   calendarYear: defaultMonth.year,
   calendarMonth: defaultMonth.month,
   selectedDate: defaultMonth.date,
@@ -47,6 +72,8 @@ const state = {
   searchQuery: '',
   mobileCalendarMode: initialMobileView, // 'compact' | 'agenda'
   theme: initialTheme,
+  palette: initialPalette, // 'prism' | 'sakura' | 'mint'
+  sidebarCollapsed: initialSidebarCollapsed,
   offline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
   unreadCount: 0,
   swUpdateReady: false,
@@ -147,7 +174,9 @@ function evictAvatarCache() {
 
 export function toggleTheme() {
   const next = state.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', next);
+  }
   try {
     localStorage.setItem(STORAGE_KEYS.THEME, next);
   } catch {
@@ -155,6 +184,38 @@ export function toggleTheme() {
   }
   setState({ theme: next });
   return next;
+}
+
+export function setPalette(paletteId) {
+  const next = VALID_PALETTES.has(paletteId) ? paletteId : 'prism';
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-palette', next);
+  }
+  try {
+    localStorage.setItem(STORAGE_KEYS.PALETTE, next);
+  } catch {
+    // Ignore
+  }
+  setState({ palette: next });
+  return next;
+}
+
+export function setSidebarCollapsed(collapsed) {
+  const next = Boolean(collapsed);
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-sidebar-collapsed', next ? 'true' : 'false');
+  }
+  try {
+    localStorage.setItem(STORAGE_KEYS.SIDEBAR_COLLAPSED, next ? '1' : '0');
+  } catch {
+    // Ignore
+  }
+  setState({ sidebarCollapsed: next });
+  return next;
+}
+
+export function toggleSidebarCollapsed() {
+  return setSidebarCollapsed(!state.sidebarCollapsed);
 }
 
 export function setMobileCalendarMode(mode) {

@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Profile Editor, 160x160 Avatar Cropper, Password Change & Personal Audit Log
+ * Wela v1.1.0 — Profile Editor, 160x160 Avatar Cropper, Password Change & Personal Audit Log
  */
 import { apiCall, setStoredToken, clearSwrCache } from '../api.js';
 import { getState, setState, getAvatarDataUrl, saveAvatarsBatch } from '../state.js';
@@ -12,6 +12,7 @@ import {
 import {
   showToast,
   confirmDialog,
+  withLoadingModal,
   renderMorphButtonHtml,
   runWithMorphButton,
   renderStateBoxHtml,
@@ -105,8 +106,8 @@ export async function mountProfileView(container, { onProfileUpdated } = {}) {
               <input id="prof-cur-pass" name="currentPassword" type="password" class="input" required ${st.offline ? 'disabled' : ''}>
             </div>
             <div class="field">
-              <label class="field__label" for="prof-new-pass">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว) *</label>
-              <input id="prof-new-pass" name="newPassword" type="password" class="input" minlength="8" required ${st.offline ? 'disabled' : ''}>
+              <label class="field__label" for="prof-new-pass">รหัสผ่านใหม่ (อย่างน้อย 4 ตัว) *</label>
+              <input id="prof-new-pass" name="newPassword" type="password" class="input" minlength="4" required ${st.offline ? 'disabled' : ''}>
             </div>
           </div>
           <div id="prof-pass-err" class="field__error hidden" role="alert"></div>
@@ -143,16 +144,26 @@ export async function mountProfileView(container, { onProfileUpdated } = {}) {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const processed = await processAvatarFile(file);
-      const res = await apiCall('profile.uploadAvatar', { dataUrl: processed.dataUrl });
-      saveAvatarsBatch({ [user.userId]: { dataUrl: res.dataUrl, version: res.avatarVersion } });
-      setState({ user: { ...user, hasAvatar: true, avatarVersion: res.avatarVersion } });
-      clearSwrCache('cal_');
-      showToast(`อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว (${Math.round(processed.bytes / 1024)} KB)`, { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังอัปโหลดรูปโปรไฟล์',
+          subtitle: 'ระบบกำลังครอปสี่เหลี่ยมจัตุรัส 160×160 px และบันทึก...',
+          successTitle: 'อัปเดตรูปโปรไฟล์สำเร็จ',
+          errorTitle: 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ',
+        },
+        async () => {
+          const processed = await processAvatarFile(file);
+          const res = await apiCall('profile.uploadAvatar', { dataUrl: processed.dataUrl });
+          saveAvatarsBatch({ [user.userId]: { dataUrl: res.dataUrl, version: res.avatarVersion } });
+          setState({ user: { ...user, hasAvatar: true, avatarVersion: res.avatarVersion } });
+          clearSwrCache('cal_');
+          showToast(`อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว (${Math.round(processed.bytes / 1024)} KB)`, { tone: 'ok' });
+        }
+      );
       onProfileUpdated?.();
       mountProfileView(container, { onProfileUpdated });
-    } catch (err) {
-      showToast(err.message || 'อัปโหลดรูปโปรไฟล์ไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      // Error already presented by withLoadingModal alert dialog
     }
   });
 
@@ -167,15 +178,26 @@ export async function mountProfileView(container, { onProfileUpdated } = {}) {
     });
     if (!ok) return;
     try {
-      const res = await apiCall('profile.uploadAvatar', { dataUrl: '' });
-      saveAvatarsBatch({ [user.userId]: { dataUrl: '', version: res.avatarVersion } });
-      setState({ user: { ...user, hasAvatar: false, avatarVersion: res.avatarVersion } });
-      clearSwrCache('cal_');
-      showToast('ลบรูปโปรไฟล์แล้ว', { tone: 'ok' });
+      await withLoadingModal(
+        {
+          title: 'กำลังลบรูปโปรไฟล์',
+          subtitle: 'กำลังเปลี่ยนกลับเป็นตัวอักษรย่อพาสเทล...',
+          successTitle: 'ลบรูปโปรไฟล์แล้ว',
+          errorTitle: 'ลบรูปโปรไฟล์ไม่สำเร็จ',
+          autoCloseMs: 1100,
+        },
+        async () => {
+          const res = await apiCall('profile.uploadAvatar', { dataUrl: '' });
+          saveAvatarsBatch({ [user.userId]: { dataUrl: '', version: res.avatarVersion } });
+          setState({ user: { ...user, hasAvatar: false, avatarVersion: res.avatarVersion } });
+          clearSwrCache('cal_');
+          showToast('ลบรูปโปรไฟล์แล้ว', { tone: 'ok' });
+        }
+      );
       onProfileUpdated?.();
       mountProfileView(container, { onProfileUpdated });
-    } catch (err) {
-      showToast(err.message || 'ลบรูปไม่สำเร็จ', { tone: 'danger' });
+    } catch {
+      // Error already presented by withLoadingModal alert dialog
     }
   });
 

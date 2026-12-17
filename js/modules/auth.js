@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Auth, Org Connect, First-Run Bootstrap Wizard, Login, Register, Reset Password
+ * Wela v1.1.0 — Auth, Org Connect, First-Run Bootstrap Wizard, Login, Register, Reset Password
  */
 import { APP_VERSION, setSavedApiUrl, clearSavedApiUrl, setDemoMode, isValidGasUrl } from '../config.js';
 import { apiCall, setStoredToken, clearSwrCache } from '../api.js';
@@ -40,14 +40,14 @@ export function renderAuthStage(container, { onAuthenticated, onConnectionChange
       <div class="ambient-scrim" aria-hidden="true"></div>
 
       <main class="auth-stage">
-        <section class="auth-card wela-glass ${isWide ? 'auth-card--wide' : ''}" aria-label="การเชื่อมต่อและเข้าสู่ระบบ Wela">
+        <section class="auth-card wela-glass rim-glow ${isWide ? 'auth-card--wide' : ''}" aria-label="การเชื่อมต่อและเข้าสู่ระบบ Wela">
           <header class="auth-brand">
             <div class="auth-brand__left">
-              <div class="auth-brand__mark">${WELA_LOGO_SVG}</div>
+              <div class="auth-brand__mark wela-logo-living">${WELA_LOGO_SVG}</div>
               <div class="flex-safe">
                 <h1 style="font-size:1.3rem;">Wela · เวลา</h1>
                 <p class="text-muted" style="font-size:var(--text-xs);">
-                  ${escapeHtml(cachedStatus?.orgName || st.orgName || 'เวร + ลา = เวลา · ห้องปฏิบัติการทางการแพทย์')}
+                  ${escapeHtml(cachedStatus?.orgName || st.orgName || 'เวร + ลา = เวลา · ปฏิทินเวรและวันลาร่วมกัน')}
                 </p>
               </div>
             </div>
@@ -59,7 +59,7 @@ export function renderAuthStage(container, { onAuthenticated, onConnectionChange
           ${cardContent}
 
           <footer class="row row--between" style="padding-top:0.5rem;border-top:1px solid var(--border-subtle);font-size:var(--text-2xs);color:var(--ink-3);">
-            <span>Wela v${escapeHtml(APP_VERSION)}</span>
+            <span>Wela <span class="font-pixel">v${escapeHtml(APP_VERSION)}</span></span>
             <span>ปฏิทินไทย พ.ศ. 2570+</span>
           </footer>
         </section>
@@ -161,8 +161,8 @@ function renderBootstrapCard() {
             <input id="bs-code" name="setupCode" class="input code-id" placeholder="WELA-XXXX-XXXX" required>
           </div>
           <div class="field">
-            <label class="field__label" for="bs-org">ชื่อองค์กร / กลุ่มงานหลัก *</label>
-            <input id="bs-org" name="orgName" class="input" placeholder="เช่น กลุ่มงานเทคนิคการแพทย์ รพ.ตัวอย่าง" required>
+            <label class="field__label" for="bs-org">ชื่อหน่วยงาน / องค์กร *</label>
+            <input id="bs-org" name="orgName" class="input" placeholder="เช่น โรงพยาบาลตัวอย่าง / บริษัท..." required>
           </div>
         </div>
 
@@ -175,12 +175,12 @@ function renderBootstrapCard() {
           </div>
           <div id="bs-dept-list" class="stack stack--sm">
             <div class="form-grid bs-dept-row">
-              <input class="input bs-dept-name" placeholder="ชื่อกลุ่มงาน" value="กลุ่มงานเคมีคลินิก" required>
-              <input class="input bs-dept-code code-id" placeholder="รหัสย่อ (เช่น CHEM)" value="CHEM" required>
+              <input class="input bs-dept-name" placeholder="ชื่อกลุ่มงาน" value="กลุ่มงานพยาธิวิทยาคลินิกและเทคนิคการแพทย์" required>
+              <input class="input bs-dept-code code-id" placeholder="รหัสย่อ (เช่น CLINPATH)" value="CLINPATH" required>
             </div>
             <div class="form-grid bs-dept-row">
-              <input class="input bs-dept-name" placeholder="ชื่อกลุ่มงาน" value="กลุ่มงานจุลชีววิทยา" required>
-              <input class="input bs-dept-code code-id" placeholder="รหัสย่อ (เช่น MICRO)" value="MICRO" required>
+              <input class="input bs-dept-name" placeholder="ชื่อกลุ่มงาน" value="กลุ่มงานพยาธิวิทยากายวิภาค" required>
+              <input class="input bs-dept-code code-id" placeholder="รหัสย่อ (เช่น ANATPATH)" value="ANATPATH" required>
             </div>
           </div>
         </div>
@@ -193,8 +193,8 @@ function renderBootstrapCard() {
               <input id="bs-user" name="username" class="input" required pattern="[A-Za-z0-9._-]{3,32}">
             </div>
             <div class="field">
-              <label class="field__label" for="bs-pass">รหัสผ่าน (อย่างน้อย 8 ตัว) *</label>
-              <input id="bs-pass" name="password" type="password" class="input" required minlength="8">
+              <label class="field__label" for="bs-pass">รหัสผ่าน (อย่างน้อย 4 ตัว) *</label>
+              <input id="bs-pass" name="password" type="password" class="input" required minlength="4">
             </div>
             <div class="field">
               <label class="field__label" for="bs-full">ชื่อ-สกุล *</label>
@@ -253,7 +253,7 @@ function renderLoginCard() {
         <form id="form-login-pass" class="stack">
           <div class="field">
             <label class="field__label" for="login-username">ชื่อผู้ใช้ (Username)</label>
-            <input id="login-username" name="username" class="input" autocomplete="username" required placeholder="${isDemo ? 'admin / head_chem / staff_chem' : 'กรอกชื่อผู้ใช้'}">
+            <input id="login-username" name="username" class="input" autocomplete="username" required placeholder="${isDemo ? 'admin / head_clinpath / staff_clinpath' : 'กรอกชื่อผู้ใช้'}">
           </div>
           <div class="field">
             <label class="field__label" for="login-password">รหัสผ่าน</label>
@@ -348,8 +348,8 @@ function renderRegisterCard() {
             <input id="reg-username" name="username" class="input" required pattern="[A-Za-z0-9._-]{3,32}" placeholder="a-z, 0-9, ._-">
           </div>
           <div class="field">
-            <label class="field__label" for="reg-password">รหัสผ่าน (อย่างน้อย 8 ตัว) *</label>
-            <input id="reg-password" name="password" type="password" class="input" required minlength="8">
+            <label class="field__label" for="reg-password">รหัสผ่าน (อย่างน้อย 4 ตัว) *</label>
+            <input id="reg-password" name="password" type="password" class="input" required minlength="4">
           </div>
           <div class="field">
             <label class="field__label" for="reg-full">ชื่อ-สกุล *</label>
@@ -425,8 +425,8 @@ function renderResetCard() {
           <input id="reset-otp" name="otpCode" class="input code-id" inputmode="numeric" maxlength="6" required>
         </div>
         <div class="field">
-          <label class="field__label" for="reset-pass">รหัสผ่านใหม่ (อย่างน้อย 8 ตัว) *</label>
-          <input id="reset-pass" name="newPassword" type="password" class="input" minlength="8" required>
+          <label class="field__label" for="reset-pass">รหัสผ่านใหม่ (อย่างน้อย 4 ตัว) *</label>
+          <input id="reset-pass" name="newPassword" type="password" class="input" minlength="4" required>
         </div>
         <div id="reset-error" class="field__error hidden" role="alert"></div>
         ${renderMorphButtonHtml({

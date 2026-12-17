@@ -1,5 +1,5 @@
 /**
- * Wela v1.0.0 — Statistics & Reporting Dashboard (`data-archetype="dashboard"`)
+ * Wela v1.1.0 — Statistics & Reporting Dashboard (`data-archetype="dashboard"`)
  *
  * - Fiscal Year (1 Oct – 30 Sep) vs Calendar Year (1 Jan – 31 Dec) switcher in พ.ศ. 2570+
  * - Strict separation: Leave days (0.5 precision) vs Official Duty days vs Shift counts (confirmed/standby)
@@ -58,7 +58,7 @@ async function loadAndRenderDashboard() {
         </div>
       `;
     }
-  }, 180);
+  }, 80);
 
   try {
     const ceYear = dashState.beYear - 543;
@@ -100,8 +100,8 @@ function renderDashboardDom() {
   const totalShiftStandby = Number(totals.shiftCountStandby ?? totals.shiftStandby ?? 0);
   const byMonth = d.byMonth || [];
   const byUser = d.byUser || [];
-  const categories = d.categories || st.categories || [];
-  const catById = Object.fromEntries(categories.map((c) => [c.categoryId, c]));
+  const allCats = [...(d.allCategories || st.allCategories || []), ...(d.categories || st.categories || [])];
+  const catById = Object.fromEntries(allCats.map((c) => [c.categoryId, c]));
   const deptName = d.department?.name || (st.departments || []).find((x) => x.departmentId === dashState.departmentId)?.name || '';
   const range = getYearRange(dashState.mode, dashState.beYear);
   const yearChoices = [MIN_CALENDAR_BE_YEAR, MIN_CALENDAR_BE_YEAR + 1, MIN_CALENDAR_BE_YEAR + 2];
@@ -160,23 +160,23 @@ function renderDashboardDom() {
 
       <!-- Hairline KPI Strip (Anti Card-Soup) -->
       <section class="kpi-strip" aria-label="ตัวเลขสรุปรวม">
-        <div class="kpi-cell">
-          <span class="kpi-cell__label">วันลาสุทธิ (คิวหลัก)</span>
+        <div class="kpi-cell kpi-cell--leave">
+          <span class="kpi-cell__label row" style="gap:0.35rem;">${getIcon('heart', 'wela-ico wela-ico--sm')} วันลาสุทธิ (คิวหลัก)</span>
           <span class="kpi-cell__value" style="color:var(--leave-ink);">${formatHalfDayNumber(totalLeaveDays)} <span style="font-size:0.95rem;font-weight:500;">วัน</span></span>
           <span class="kpi-cell__sub">รวมลาครึ่งวัน 0.5 · ไม่รวมไปราชการ</span>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-cell__label">ไปราชการ / ประชุม / อบรม</span>
+        <div class="kpi-cell kpi-cell--duty">
+          <span class="kpi-cell__label row" style="gap:0.35rem;">${getIcon('briefcase', 'wela-ico wela-ico--sm')} ไปราชการ / ประชุม / อบรม</span>
           <span class="kpi-cell__value" style="color:var(--duty-ink);">${formatHalfDayNumber(totalDutyDays)} <span style="font-size:0.95rem;font-weight:500;">วัน</span></span>
           <span class="kpi-cell__sub">แยกต่างหากจากโควต้าวันลา</span>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-cell__label">จำนวนเวรปฏิบัติงาน</span>
+        <div class="kpi-cell kpi-cell--shift">
+          <span class="kpi-cell__label row" style="gap:0.35rem;">${getIcon('clock', 'wela-ico wela-ico--sm')} จำนวนเวรปฏิบัติงาน</span>
           <span class="kpi-cell__value" style="color:var(--shift-ink);">${totalShiftConf} <span style="font-size:0.95rem;font-weight:500;">เวร</span></span>
           <span class="kpi-cell__sub">นับเฉพาะคิวหลักที่ยืนยันแล้ว</span>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-cell__label">คิวสำรอง (Standby)</span>
+        <div class="kpi-cell kpi-cell--standby">
+          <span class="kpi-cell__label row" style="gap:0.35rem;">${getIcon('layers', 'wela-ico wela-ico--sm')} คิวสำรอง (Standby)</span>
           <span class="kpi-cell__value" style="color:var(--standby-ink);">${formatHalfDayNumber(totalLeaveStandby + totalShiftStandby)} <span style="font-size:0.95rem;font-weight:500;">รายการ</span></span>
           <span class="kpi-cell__sub">ลา ${formatHalfDayNumber(totalLeaveStandby)} ว. · เวร ${totalShiftStandby}</span>
         </div>
@@ -257,7 +257,7 @@ function renderDashboardDom() {
                   const uShiftStb = Number(u.shiftCountStandby ?? u.shiftStandby ?? 0);
                   const leaveTags = Object.entries(u.leaveByCategory || {})
                     .filter(([, val]) => Number(val) > 0)
-                    .map(([cid, val]) => `<span class="badge badge--leave">${escapeHtml(catById[cid]?.shortLabel || cid)} ${formatHalfDayNumber(val)}</span>`)
+                    .map(([cid, val]) => `<span class="badge badge--leave">${escapeHtml(catById[cid]?.shortLabel || catById[cid]?.name || cid)} ${formatHalfDayNumber(val)}</span>`)
                     .join(' ');
                   return `
                     <tr>
@@ -346,13 +346,13 @@ function renderMonthlySvgChart(byMonth) {
 
     return `
       <g>
-        <rect x="${x0}" y="${padT + plotH - hLeave}" width="${bw}" height="${Math.max(0, hLeave)}" rx="2.5" fill="var(--leave)">
+        <rect x="${x0}" y="${padT + plotH - hLeave}" width="${bw}" height="${Math.max(0, hLeave)}" rx="3" fill="url(#wela-chart-leave)">
           <title>${label}: ลา ${formatHalfDayNumber(lv)} วัน</title>
         </rect>
-        <rect x="${x0 + bw + 2}" y="${padT + plotH - hDuty}" width="${bw}" height="${Math.max(0, hDuty)}" rx="2.5" fill="var(--duty)">
+        <rect x="${x0 + bw + 2}" y="${padT + plotH - hDuty}" width="${bw}" height="${Math.max(0, hDuty)}" rx="3" fill="url(#wela-chart-duty)">
           <title>${label}: ไปราชการ ${formatHalfDayNumber(dv)} วัน</title>
         </rect>
-        <rect x="${x0 + (bw + 2) * 2}" y="${padT + plotH - hShift}" width="${bw}" height="${Math.max(0, hShift)}" rx="2.5" fill="var(--shift)">
+        <rect x="${x0 + (bw + 2) * 2}" y="${padT + plotH - hShift}" width="${bw}" height="${Math.max(0, hShift)}" rx="3" fill="url(#wela-chart-shift)">
           <title>${label}: เวร ${sv} ครั้ง</title>
         </rect>
         <text x="${x0 + bw * 1.5 + 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--ink-2)">${label}</text>
@@ -362,6 +362,20 @@ function renderMonthlySvgChart(byMonth) {
 
   return `
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:440px;height:auto;" role="img" aria-label="กราฟแท่งเปรียบเทียบวันลา ไปราชการ และเวรรายเดือน">
+      <defs>
+        <linearGradient id="wela-chart-leave" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--leave)" stop-opacity="0.98"/>
+          <stop offset="100%" stop-color="var(--accent-2, var(--leave))" stop-opacity="0.72"/>
+        </linearGradient>
+        <linearGradient id="wela-chart-duty" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--duty)" stop-opacity="0.98"/>
+          <stop offset="100%" stop-color="var(--accent-4, var(--duty))" stop-opacity="0.72"/>
+        </linearGradient>
+        <linearGradient id="wela-chart-shift" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--shift)" stop-opacity="0.98"/>
+          <stop offset="100%" stop-color="var(--brand, var(--shift))" stop-opacity="0.75"/>
+        </linearGradient>
+      </defs>
       ${gridLines}
       ${bars}
     </svg>
@@ -385,17 +399,17 @@ function renderUserBreakdownBars(byUser) {
     const pLeave = Math.min(100, (lv / maxScore) * 100);
     const pShift = Math.min(100, (sv / maxScore) * 100);
     return `
-      <div class="stack stack--sm" style="gap:0.2rem;">
+      <div class="stack stack--sm" style="gap:0.25rem;">
         <div class="row row--between" style="font-size:var(--text-xs);">
           <strong>${escapeHtml(u.nickname)}</strong>
           <span class="num-tabular text-muted">ลา ${formatHalfDayNumber(lv)} ว. · เวร ${sv}</span>
         </div>
-        <div style="display:grid;gap:3px;">
-          <div style="height:6px;border-radius:99px;background:var(--surface-sunken);overflow:hidden;">
-            <div style="height:100%;width:${pLeave}%;background:var(--leave);border-radius:99px;"></div>
+        <div style="display:grid;gap:4px;">
+          <div style="height:7px;border-radius:99px;background:var(--surface-sunken);overflow:hidden;">
+            <div style="height:100%;width:${pLeave}%;background:linear-gradient(90deg, var(--leave), var(--accent-2, var(--leave)));border-radius:99px;"></div>
           </div>
-          <div style="height:6px;border-radius:99px;background:var(--surface-sunken);overflow:hidden;">
-            <div style="height:100%;width:${pShift}%;background:var(--shift);border-radius:99px;"></div>
+          <div style="height:7px;border-radius:99px;background:var(--surface-sunken);overflow:hidden;">
+            <div style="height:100%;width:${pShift}%;background:linear-gradient(90deg, var(--shift), var(--brand, var(--shift)));border-radius:99px;"></div>
           </div>
         </div>
       </div>

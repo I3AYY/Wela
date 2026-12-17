@@ -1,18 +1,21 @@
 /* ==========================================================================
-   Wela v1.0.0 — Design Tokens ("ศิลาดล & แสงเช้า" / Celadon & Morning Light)
-   3-Tier OKLCH Token Architecture + Scoped Hybrid Archetypes + Thai Safety
+   Wela v1.1.0 — Design Tokens ("Luminous Pastel Prism" · 3 OKLCH Palettes)
+   3-Tier OKLCH Token Architecture + Multi-Font Pairing + Thai 4-Tier Safety
+   Palettes: 'prism' (default Aqua-Mint + Coral + Cerulean) | 'sakura' | 'mint'
    ========================================================================== */
 
-:root {
+:root,
+[data-palette="prism"] {
   color-scheme: light;
 
   /* ── Brand Hue Anchor ── */
-  --brand-hue: 175;
+  --brand-hue: 178;
 
-  /* ── Font Stacks (Thai 4-Tier Vowel Safe) ── */
-  --font-display: "Anuphan", "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
-  --font-sans: "IBM Plex Sans Thai", "Anuphan", system-ui, -apple-system, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  /* ── Multi-Font Pairing (Thai 4-Tier Safe; --font-pixel ONLY for ASCII/digits) ── */
+  --font-display: "Mitr", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-pixel: "Silkscreen", "JetBrains Mono", monospace;
 
   /* ── Type Scale ── */
   --text-2xs: 0.72rem;
@@ -30,65 +33,71 @@
   --leading-control: 1.50;
 
   /* ── 60-30-10 Tinted Neutrals (Light Mode) ── */
-  --surface-0:      oklch(0.985 0.006 var(--brand-hue)); /* 60% Canvas */
-  --surface-1:      oklch(1.000 0.000 0);                /* 30% Solid Cards, Calendar Cells, Tables */
-  --surface-2:      oklch(0.996 0.004 var(--brand-hue)); /* Floating Chrome, Modals, Sticky Headers */
-  --surface-subtle: oklch(0.962 0.010 var(--brand-hue)); /* Soft Zone Tint (Shift Zone, Zebra) */
-  --surface-sunken: oklch(0.946 0.011 var(--brand-hue)); /* Recessed Inputs, Tracks, Skeletons */
+  --surface-0:      oklch(0.980 0.008 var(--brand-hue)); /* 60% Luminous Pearl Canvas */
+  --surface-1:      oklch(0.998 0.002 var(--brand-hue)); /* 30% Crisp Solid Cards / Cells / Tables */
+  --surface-2:      oklch(0.999 0.001 var(--brand-hue)); /* Popover / Sticky Chrome / Modals */
+  --surface-subtle: oklch(0.958 0.013 var(--brand-hue)); /* Soft Zone Tint */
+  --surface-sunken: oklch(0.942 0.014 var(--brand-hue)); /* Recessed Inputs / Tracks */
 
   /* ── Text Ink Hierarchy (WCAG AA >= 4.5:1) ── */
-  --ink-1: oklch(0.24 0.018 180);
-  --ink-2: oklch(0.46 0.016 180);
-  --ink-3: oklch(0.58 0.012 180);
-  --ink-on-accent: oklch(0.99 0.004 175);
+  --ink-1: oklch(0.22 0.022 var(--brand-hue));
+  --ink-2: oklch(0.43 0.018 var(--brand-hue));
+  --ink-3: oklch(0.52 0.014 var(--brand-hue));
+  --ink-on-accent: oklch(0.995 0.003 var(--brand-hue));
 
   /* ── Hairline Borders ── */
-  --border-subtle: oklch(0.905 0.010 var(--brand-hue));
-  --border-strong: oklch(0.830 0.015 var(--brand-hue));
+  --border-subtle: oklch(0.902 0.014 var(--brand-hue));
+  --border-strong: oklch(0.822 0.022 var(--brand-hue));
 
-  /* ── 10% Brand Accent: Celadon Mint-Teal (175°) ── */
-  --brand:        oklch(0.54 0.11 175);
-  --brand-hover:  oklch(0.48 0.115 175);
-  --brand-soft:   oklch(0.94 0.035 175);
-  --brand-border: oklch(0.82 0.065 175);
-  --brand-ink:    oklch(0.37 0.095 175);
+  /* ── Palette 1: Pastel Prism (Vivid Aqua-Mint + Coral-Peach + Cerulean + Lavender) ── */
+  --brand:        oklch(0.50 0.128 178);
+  --brand-hover:  oklch(0.45 0.132 178);
+  --brand-soft:   oklch(0.942 0.042 178);
+  --brand-border: oklch(0.820 0.075 178);
+  --brand-ink:    oklch(0.36 0.105 178);
 
-  /* ── Semantic Domain Colors (Perceptual OKLCH) ── */
-  /* Leave: Warm Coral-Peach (38°) */
-  --leave:        oklch(0.60 0.13 38);
-  --leave-soft:   oklch(0.945 0.042 38);
-  --leave-border: oklch(0.84 0.075 38);
-  --leave-ink:    oklch(0.42 0.12 38);
+  --accent-2:      oklch(0.60 0.150 28);
+  --accent-2-soft: oklch(0.950 0.045 30);
+  --accent-3:      oklch(0.55 0.145 245);
+  --accent-4:      oklch(0.56 0.135 292);
+  --accent-5:      oklch(0.62 0.135 82);
 
-  /* Shift: Cerulean Sky (235°) */
-  --shift:        oklch(0.55 0.12 235);
-  --shift-soft:   oklch(0.945 0.035 235);
-  --shift-border: oklch(0.84 0.065 235);
-  --shift-ink:    oklch(0.39 0.11 235);
+  /* ── Semantic Domain Colors (Perceptual OKLCH, AA >= 4.5:1) ── */
+  /* Leave: Sunrise Coral-Peach (32°) */
+  --leave:        oklch(0.60 0.145 32);
+  --leave-soft:   oklch(0.950 0.044 32);
+  --leave-border: oklch(0.840 0.082 32);
+  --leave-ink:    oklch(0.41 0.125 32);
 
-  /* Official Duty: Soft Indigo-Slate (265°) */
-  --duty:         oklch(0.53 0.09 265);
-  --duty-soft:    oklch(0.94 0.030 265);
-  --duty-border:  oklch(0.84 0.055 265);
-  --duty-ink:     oklch(0.39 0.085 265);
+  /* Shift: Cerulean Sky (242°) */
+  --shift:        oklch(0.55 0.135 242);
+  --shift-soft:   oklch(0.948 0.040 242);
+  --shift-border: oklch(0.835 0.075 242);
+  --shift-ink:    oklch(0.38 0.118 242);
+
+  /* Official Duty: Soft Lavender-Violet (286°) */
+  --duty:         oklch(0.54 0.120 286);
+  --duty-soft:    oklch(0.946 0.036 286);
+  --duty-border:  oklch(0.835 0.068 286);
+  --duty-ink:     oklch(0.39 0.105 286);
 
   /* Standby Queue / Warning: Warm Marigold (78°) */
-  --standby:        oklch(0.62 0.13 78);
-  --standby-soft:   oklch(0.955 0.050 78);
-  --standby-border: oklch(0.84 0.085 78);
-  --standby-ink:    oklch(0.44 0.115 74);
+  --standby:        oklch(0.62 0.140 78);
+  --standby-soft:   oklch(0.958 0.052 80);
+  --standby-border: oklch(0.845 0.090 78);
+  --standby-ink:    oklch(0.42 0.120 72);
 
-  /* Public Holiday / Danger: Soft Rose (25°) */
-  --holiday:        oklch(0.56 0.15 25);
-  --holiday-soft:   oklch(0.955 0.035 25);
-  --holiday-border: oklch(0.86 0.070 25);
-  --holiday-ink:    oklch(0.43 0.14 25);
+  /* Public Holiday / Danger: Rose Coral (24°) */
+  --holiday:        oklch(0.54 0.160 24);
+  --holiday-soft:   oklch(0.956 0.040 24);
+  --holiday-border: oklch(0.855 0.078 24);
+  --holiday-ink:    oklch(0.42 0.145 24);
 
-  /* Festive / Observance / Success: Fresh Emerald (150°) */
-  --festive:        oklch(0.52 0.12 150);
-  --festive-soft:   oklch(0.945 0.040 150);
-  --festive-border: oklch(0.83 0.065 150);
-  --festive-ink:    oklch(0.38 0.105 150);
+  /* Festive / Observance / Success: Fresh Emerald (155°) */
+  --festive:        oklch(0.51 0.130 155);
+  --festive-soft:   oklch(0.948 0.042 155);
+  --festive-border: oklch(0.830 0.072 155);
+  --festive-ink:    oklch(0.37 0.112 155);
 
   /* Generic Status Aliases */
   --ok-ink:     var(--festive-ink);
@@ -99,39 +108,77 @@
   --danger-bg:  var(--holiday-soft);
 
   /* ── Weekend Subtle Surface ── */
-  --weekend-bg: oklch(0.972 0.008 30);
+  --weekend-bg: oklch(0.970 0.010 28);
 
   /* ── Selective Glassmorphism (Floating Chrome Only) ── */
-  --glass-bg: oklch(0.996 0.004 175 / 0.80);
+  --glass-bg: oklch(0.996 0.004 var(--brand-hue) / 0.78);
   --glass-solid: var(--surface-2);
 
+  /* ── Radiant Orbs, Directional Rim Glow & Brand Glow ── */
+  --orb-1: oklch(0.82 0.115 178 / 0.34);
+  --orb-2: oklch(0.85 0.112 34 / 0.28);
+  --orb-3: oklch(0.83 0.105 268 / 0.26);
+
+  --brand-glow:
+    0 8px 22px -6px oklch(0.54 0.13 178 / 0.34),
+    0 0 0 1px oklch(0.75 0.11 178 / 0.20);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.78 0.14 178 / 0.68) 0%,
+    oklch(0.82 0.12 32 / 0.45) 48%,
+    oklch(0.78 0.12 265 / 0.58) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.52 0.128 178) 0%,
+    oklch(0.49 0.135 212) 100%
+  );
+
+  /* ── Adaptive Logo SVG Stops ── */
+  --logo-bg-1: #F3FFFC;
+  --logo-bg-2: #D8FAF1;
+  --logo-bg-3: #DFEBFF;
+  --logo-aura: #FFE5D6;
+  --logo-rim-1: #4AE0CB;
+  --logo-rim-2: #82B9FF;
+  --logo-rim-3: #B79BFF;
+  --logo-w-1: #19C6B2;
+  --logo-w-2: #17A89E;
+  --logo-w-3: #3E8FF5;
+  --logo-hand-1: #FFAA85;
+  --logo-hand-2: #F26A7B;
+  --logo-dial: #FFFFFF;
+  --logo-spark: #FFB088;
+
   /* ── Overhead Light Source: Layered Tinted Shadows ── */
-  --shadow-color: oklch(0.24 0.025 var(--brand-hue));
-  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.85);
+  --shadow-color: oklch(0.24 0.028 var(--brand-hue));
+  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.88);
 
   --elev-1:
     var(--rim-top),
-    0 1px 2px 0 oklch(0.24 0.025 175 / 0.05),
-    0 3px 8px -2px oklch(0.24 0.025 175 / 0.05);
+    0 1px 2px 0 oklch(from var(--shadow-color) l c h / 0.06),
+    0 4px 10px -2px oklch(from var(--shadow-color) l c h / 0.06);
 
   --elev-2:
     var(--rim-top),
-    0 1px 2px 0 oklch(0.24 0.025 175 / 0.06),
-    0 6px 16px -4px oklch(0.24 0.025 175 / 0.08),
-    0 16px 32px -8px oklch(0.24 0.025 175 / 0.05);
+    0 2px 4px 0 oklch(from var(--shadow-color) l c h / 0.06),
+    0 8px 20px -4px oklch(from var(--shadow-color) l c h / 0.09),
+    0 18px 34px -8px oklch(from var(--shadow-color) l c h / 0.06);
 
   --elev-3:
     var(--rim-top),
-    0 2px 4px 0 oklch(0.24 0.025 175 / 0.08),
-    0 12px 28px -6px oklch(0.24 0.025 175 / 0.12),
-    0 28px 56px -12px oklch(0.24 0.025 175 / 0.08);
+    0 2px 5px 0 oklch(from var(--shadow-color) l c h / 0.08),
+    0 14px 30px -6px oklch(from var(--shadow-color) l c h / 0.14),
+    0 30px 60px -12px oklch(from var(--shadow-color) l c h / 0.10);
 
   /* ── Motion & Zero-Library Spring Physics ── */
   --dur-press:  100ms;
-  --dur-micro:  160ms;
-  --dur-ui:     220ms;
+  --dur-micro:  165ms;
+  --dur-ui:     230ms;
   --dur-exit:   155ms;
-  --dur-spring: 380ms;
+  --dur-spring: 410ms;
 
   --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter:  cubic-bezier(0.16, 1, 0.3, 1);
@@ -148,7 +195,8 @@
 
   /* ── Layout Dimensions ── */
   --topbar-h: 3.75rem;
-  --sidebar-w: 15.25rem;
+  --sidebar-w: 15.75rem;
+  --sidebar-w-collapsed: 4.65rem;
   --bottom-dock-h: 4.25rem;
   --radius-sm: 0.45rem;
   --radius-md: 0.75rem;
@@ -157,77 +205,319 @@
   --radius-pill: 999px;
 }
 
-/* ── Dark Mode (+0.04 L Surface Elevation Steps, ZERO #000000) ── */
-[data-theme="dark"] {
+/* ==========================================================================
+   Palette 2: Sakura Lavender (Light Mode)
+   Sakura Pink-Rose + Soft Lavender + Warm Peach
+   ========================================================================== */
+[data-palette="sakura"] {
+  --brand-hue: 350;
+
+  --surface-0:      oklch(0.982 0.008 352);
+  --surface-subtle: oklch(0.960 0.014 350);
+  --surface-sunken: oklch(0.945 0.015 348);
+
+  --brand:        oklch(0.51 0.155 352);
+  --brand-hover:  oklch(0.46 0.160 352);
+  --brand-soft:   oklch(0.946 0.044 352);
+  --brand-border: oklch(0.842 0.080 352);
+  --brand-ink:    oklch(0.38 0.130 352);
+
+  --accent-2:      oklch(0.55 0.140 292);
+  --accent-2-soft: oklch(0.948 0.042 292);
+  --accent-3:      oklch(0.60 0.135 40);
+
+  --orb-1: oklch(0.84 0.115 352 / 0.34);
+  --orb-2: oklch(0.83 0.112 294 / 0.28);
+  --orb-3: oklch(0.87 0.095 44 / 0.26);
+
+  --brand-glow:
+    0 8px 22px -6px oklch(0.55 0.145 352 / 0.34),
+    0 0 0 1px oklch(0.76 0.12 352 / 0.22);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.80 0.135 352 / 0.68) 0%,
+    oklch(0.81 0.125 294 / 0.52) 52%,
+    oklch(0.84 0.115 44 / 0.50) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.53 0.152 352) 0%,
+    oklch(0.50 0.145 312) 100%
+  );
+
+  --logo-bg-1: #FFF5F8;
+  --logo-bg-2: #FCE4EE;
+  --logo-bg-3: #EDE4FF;
+  --logo-aura: #FFE8DB;
+  --logo-rim-1: #F28BB2;
+  --logo-rim-2: #B997FF;
+  --logo-rim-3: #FFB28E;
+  --logo-w-1: #DE4E86;
+  --logo-w-2: #CA4E9A;
+  --logo-w-3: #8F6BF5;
+  --logo-hand-1: #FFB689;
+  --logo-hand-2: #EB6287;
+  --logo-spark: #FFB78F;
+}
+
+/* ==========================================================================
+   Palette 3: Mint Sky (Light Mode)
+   Spearmint-Emerald + Periwinkle Sky + Butter-Gold
+   ========================================================================== */
+[data-palette="mint"] {
+  --brand-hue: 158;
+
+  --surface-0:      oklch(0.980 0.008 160);
+  --surface-subtle: oklch(0.958 0.014 160);
+  --surface-sunken: oklch(0.943 0.015 160);
+
+  --brand:        oklch(0.49 0.132 158);
+  --brand-hover:  oklch(0.44 0.138 158);
+  --brand-soft:   oklch(0.944 0.044 158);
+  --brand-border: oklch(0.825 0.075 158);
+  --brand-ink:    oklch(0.36 0.112 158);
+
+  --accent-2:      oklch(0.55 0.140 245);
+  --accent-2-soft: oklch(0.948 0.040 245);
+  --accent-3:      oklch(0.64 0.135 88);
+
+  --orb-1: oklch(0.83 0.115 158 / 0.34);
+  --orb-2: oklch(0.84 0.105 245 / 0.28);
+  --orb-3: oklch(0.89 0.100 88 / 0.26);
+
+  --brand-glow:
+    0 8px 22px -6px oklch(0.52 0.13 158 / 0.34),
+    0 0 0 1px oklch(0.74 0.11 158 / 0.22);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.79 0.135 158 / 0.68) 0%,
+    oklch(0.80 0.120 245 / 0.52) 52%,
+    oklch(0.86 0.110 88 / 0.48) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.51 0.130 158) 0%,
+    oklch(0.49 0.138 220) 100%
+  );
+
+  --logo-bg-1: #F3FFF8;
+  --logo-bg-2: #D8FAEA;
+  --logo-bg-3: #DFE9FF;
+  --logo-aura: #FFF0C9;
+  --logo-rim-1: #48D69D;
+  --logo-rim-2: #75AAFF;
+  --logo-rim-3: #F2CB6B;
+  --logo-w-1: #1DAE7D;
+  --logo-w-2: #1A9E90;
+  --logo-w-3: #4E86F5;
+  --logo-hand-1: #FFD178;
+  --logo-hand-2: #F08D4B;
+  --logo-spark: #FFD178;
+}
+
+/* ==========================================================================
+   Dark Mode Base (+0.04 L Elevation Steps, ZERO pure black, AA Contrast)
+   ========================================================================== */
+[data-theme="dark"],
+[data-theme="dark"][data-palette="prism"] {
   color-scheme: dark;
 
-  --surface-0:      oklch(0.180 0.012 var(--brand-hue));
-  --surface-1:      oklch(0.220 0.014 var(--brand-hue));
-  --surface-2:      oklch(0.260 0.016 var(--brand-hue));
-  --surface-subtle: oklch(0.200 0.013 var(--brand-hue));
-  --surface-sunken: oklch(0.150 0.011 var(--brand-hue));
+  --surface-0:      oklch(0.175 0.015 192);
+  --surface-1:      oklch(0.215 0.017 192);
+  --surface-2:      oklch(0.255 0.019 192);
+  --surface-subtle: oklch(0.195 0.016 192);
+  --surface-sunken: oklch(0.148 0.014 192);
 
-  --ink-1: oklch(0.94 0.008 180);
-  --ink-2: oklch(0.76 0.012 180);
-  --ink-3: oklch(0.60 0.010 180);
-  --ink-on-accent: oklch(0.16 0.018 175);
+  --ink-1: oklch(0.95 0.008 var(--brand-hue));
+  --ink-2: oklch(0.78 0.012 var(--brand-hue));
+  --ink-3: oklch(0.64 0.010 var(--brand-hue));
+  --ink-on-accent: oklch(0.15 0.022 var(--brand-hue));
 
-  --border-subtle: oklch(1 0 0 / 0.09);
-  --border-strong: oklch(1 0 0 / 0.17);
+  --border-subtle: oklch(1 0 0 / 0.10);
+  --border-strong: oklch(1 0 0 / 0.18);
 
-  --brand:        oklch(0.74 0.10 175);
-  --brand-hover:  oklch(0.79 0.105 175);
-  --brand-soft:   oklch(0.28 0.045 175);
-  --brand-border: oklch(0.42 0.065 175);
-  --brand-ink:    oklch(0.86 0.08 175);
+  --brand:        oklch(0.76 0.125 178);
+  --brand-hover:  oklch(0.81 0.130 178);
+  --brand-soft:   oklch(0.28 0.052 178);
+  --brand-border: oklch(0.45 0.080 178);
+  --brand-ink:    oklch(0.88 0.090 178);
 
-  --leave:        oklch(0.77 0.11 38);
-  --leave-soft:   oklch(0.29 0.050 38);
-  --leave-border: oklch(0.44 0.075 38);
-  --leave-ink:    oklch(0.89 0.075 38);
+  --accent-2:      oklch(0.79 0.125 32);
+  --accent-2-soft: oklch(0.29 0.055 32);
+  --accent-3:      oklch(0.77 0.115 245);
+  --accent-4:      oklch(0.78 0.115 292);
+  --accent-5:      oklch(0.82 0.125 82);
 
-  --shift:        oklch(0.75 0.10 235);
-  --shift-soft:   oklch(0.28 0.050 235);
-  --shift-border: oklch(0.43 0.075 235);
-  --shift-ink:    oklch(0.88 0.070 235);
+  --leave:        oklch(0.78 0.120 32);
+  --leave-soft:   oklch(0.29 0.055 32);
+  --leave-border: oklch(0.46 0.082 32);
+  --leave-ink:    oklch(0.90 0.080 32);
 
-  --duty:         oklch(0.74 0.08 265);
-  --duty-soft:    oklch(0.28 0.042 265);
-  --duty-border:  oklch(0.43 0.065 265);
-  --duty-ink:     oklch(0.87 0.065 265);
+  --shift:        oklch(0.76 0.115 242);
+  --shift-soft:   oklch(0.28 0.052 242);
+  --shift-border: oklch(0.45 0.080 242);
+  --shift-ink:    oklch(0.89 0.075 242);
 
-  --standby:        oklch(0.80 0.12 78);
-  --standby-soft:   oklch(0.30 0.052 78);
-  --standby-border: oklch(0.47 0.085 78);
-  --standby-ink:    oklch(0.91 0.085 78);
+  --duty:         oklch(0.77 0.105 286);
+  --duty-soft:    oklch(0.28 0.048 286);
+  --duty-border:  oklch(0.45 0.075 286);
+  --duty-ink:     oklch(0.89 0.070 286);
 
-  --holiday:        oklch(0.74 0.13 25);
-  --holiday-soft:   oklch(0.29 0.055 25);
-  --holiday-border: oklch(0.46 0.085 25);
-  --holiday-ink:    oklch(0.89 0.085 25);
+  --standby:        oklch(0.81 0.125 78);
+  --standby-soft:   oklch(0.30 0.055 78);
+  --standby-border: oklch(0.48 0.090 78);
+  --standby-ink:    oklch(0.92 0.085 78);
 
-  --festive:        oklch(0.74 0.11 150);
-  --festive-soft:   oklch(0.28 0.048 150);
-  --festive-border: oklch(0.43 0.075 150);
-  --festive-ink:    oklch(0.88 0.080 150);
+  --holiday:        oklch(0.76 0.140 24);
+  --holiday-soft:   oklch(0.29 0.058 24);
+  --holiday-border: oklch(0.47 0.090 24);
+  --holiday-ink:    oklch(0.90 0.085 24);
 
-  --weekend-bg: oklch(0.205 0.015 30);
+  --festive:        oklch(0.76 0.120 155);
+  --festive-soft:   oklch(0.28 0.052 155);
+  --festive-border: oklch(0.45 0.080 155);
+  --festive-ink:    oklch(0.89 0.080 155);
 
-  --glass-bg: oklch(0.240 0.015 175 / 0.82);
+  --weekend-bg: oklch(0.202 0.016 28);
+
+  --glass-bg: oklch(0.232 0.017 var(--brand-hue) / 0.80);
   --glass-solid: var(--surface-2);
 
-  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.09);
+  --orb-1: oklch(0.62 0.13 178 / 0.22);
+  --orb-2: oklch(0.64 0.12 30 / 0.18);
+  --orb-3: oklch(0.60 0.13 272 / 0.20);
+
+  --brand-glow:
+    0 8px 24px -6px oklch(0.68 0.14 178 / 0.36),
+    0 0 0 1px oklch(0.76 0.12 178 / 0.28);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.78 0.14 178 / 0.52) 0%,
+    oklch(0.80 0.12 32 / 0.34) 48%,
+    oklch(0.78 0.12 272 / 0.44) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.77 0.125 178) 0%,
+    oklch(0.74 0.130 212) 100%
+  );
+
+  --logo-bg-1: #1F3434;
+  --logo-bg-2: #1B2C38;
+  --logo-bg-3: #242942;
+  --logo-aura: #5C393B;
+  --logo-dial: #19262C;
+
+  --shadow-color: oklch(0.06 0.012 var(--brand-hue));
+  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.11);
+
   --elev-1:
     var(--rim-top),
-    0 1px 3px 0 oklch(0.06 0.01 175 / 0.25);
+    0 1px 3px 0 oklch(0.05 0.01 180 / 0.28);
   --elev-2:
     var(--rim-top),
-    0 6px 18px -4px oklch(0.06 0.01 175 / 0.35),
-    0 16px 32px -8px oklch(0.06 0.01 175 / 0.25);
+    0 6px 18px -4px oklch(0.05 0.01 180 / 0.38),
+    0 16px 32px -8px oklch(0.05 0.01 180 / 0.28);
   --elev-3:
     var(--rim-top),
-    0 12px 28px -6px oklch(0.06 0.01 175 / 0.45),
-    0 28px 56px -12px oklch(0.06 0.01 175 / 0.35);
+    0 12px 28px -6px oklch(0.05 0.01 180 / 0.46),
+    0 28px 56px -12px oklch(0.05 0.01 180 / 0.36);
+}
+
+[data-theme="dark"][data-palette="sakura"] {
+  --surface-0:      oklch(0.175 0.016 325);
+  --surface-1:      oklch(0.215 0.018 325);
+  --surface-2:      oklch(0.255 0.020 325);
+  --surface-subtle: oklch(0.195 0.017 325);
+  --surface-sunken: oklch(0.148 0.014 325);
+
+  --brand:        oklch(0.77 0.135 352);
+  --brand-hover:  oklch(0.82 0.140 352);
+  --brand-soft:   oklch(0.28 0.056 352);
+  --brand-border: oklch(0.46 0.085 352);
+  --brand-ink:    oklch(0.90 0.090 352);
+
+  --accent-2:      oklch(0.77 0.125 292);
+  --accent-2-soft: oklch(0.28 0.054 292);
+  --accent-3:      oklch(0.81 0.120 44);
+
+  --orb-1: oklch(0.62 0.14 352 / 0.24);
+  --orb-2: oklch(0.60 0.13 294 / 0.20);
+  --orb-3: oklch(0.66 0.11 44 / 0.17);
+
+  --brand-glow:
+    0 8px 24px -6px oklch(0.68 0.145 352 / 0.36),
+    0 0 0 1px oklch(0.77 0.13 352 / 0.28);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.79 0.135 352 / 0.54) 0%,
+    oklch(0.79 0.125 294 / 0.38) 52%,
+    oklch(0.82 0.115 44 / 0.36) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.78 0.135 352) 0%,
+    oklch(0.75 0.130 312) 100%
+  );
+
+  --logo-bg-1: #32202A;
+  --logo-bg-2: #2C2133;
+  --logo-bg-3: #24233C;
+  --logo-aura: #58343B;
+  --logo-dial: #241A23;
+}
+
+[data-theme="dark"][data-palette="mint"] {
+  --surface-0:      oklch(0.175 0.015 168);
+  --surface-1:      oklch(0.215 0.017 168);
+  --surface-2:      oklch(0.255 0.019 168);
+  --surface-subtle: oklch(0.195 0.016 168);
+  --surface-sunken: oklch(0.148 0.014 168);
+
+  --brand:        oklch(0.76 0.128 158);
+  --brand-hover:  oklch(0.81 0.132 158);
+  --brand-soft:   oklch(0.28 0.052 158);
+  --brand-border: oklch(0.45 0.080 158);
+  --brand-ink:    oklch(0.89 0.088 158);
+
+  --accent-2:      oklch(0.77 0.120 245);
+  --accent-2-soft: oklch(0.28 0.050 245);
+  --accent-3:      oklch(0.83 0.120 88);
+
+  --orb-1: oklch(0.62 0.13 158 / 0.22);
+  --orb-2: oklch(0.60 0.12 245 / 0.20);
+  --orb-3: oklch(0.68 0.11 88 / 0.16);
+
+  --brand-glow:
+    0 8px 24px -6px oklch(0.66 0.14 158 / 0.36),
+    0 0 0 1px oklch(0.76 0.12 158 / 0.28);
+
+  --rim-glow: linear-gradient(
+    135deg,
+    oklch(0.79 0.135 158 / 0.52) 0%,
+    oklch(0.78 0.120 245 / 0.38) 52%,
+    oklch(0.84 0.110 88 / 0.34) 100%
+  );
+
+  --btn-gradient: linear-gradient(
+    135deg,
+    oklch(0.77 0.125 158) 0%,
+    oklch(0.74 0.130 220) 100%
+  );
+
+  --logo-bg-1: #1D332B;
+  --logo-bg-2: #1B2E36;
+  --logo-bg-3: #20283F;
+  --logo-aura: #4A4228;
+  --logo-dial: #172723;
 }
 
 /* ── Tier 2: Scoped Hybrid Archetypes ── */

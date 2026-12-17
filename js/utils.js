@@ -1,10 +1,12 @@
 /**
- * Wela v1.0.0 — Pure Utilities:
+ * Wela v1.1.0 — Pure Utilities:
  * - Thai Buddhist Era (>= พ.ศ. 2570 / 2027-01-01) Date & Sunday-First Calendar Grid
+ * - Service Duration Calculator (Calendar Years / Months / Days)
+ * - Per-Department Category Scope Resolution
  * - Thai Fiscal Year (Oct–Sep) vs Calendar Year (Jan–Dec)
  * - CSV / Excel Export with strict Formula Injection Protection
  * - Client-side 1:1 Center-Crop 160x160 Avatar Processor (<= 15 KB)
- * - Pure-JS ISO/IEC 18004 QR Code SVG Generator (Versions 1–10, Byte Mode, EC L)
+ * - Pure-JS ISO/IEC 18004 QR Code SVG/PNG Generator (Versions 1–20, Byte Mode, EC L, 8-Mask Scoring)
  * - Safe HTML Escape, Pastel Initials Avatar, LINE Summary Formatter
  */
 
@@ -151,6 +153,147 @@ export function addDaysIso(iso, deltaDays) {
 
 export function daysInMonth(ceYear, month) {
   return new Date(Date.UTC(ceYear, month, 0)).getUTCDate();
+}
+
+/**
+ * Compute exact calendar service duration from launchIso (e.g. '2026-12-17') to `now`.
+ * Uses calendar arithmetic (years -> months -> days, clamped for shorter months).
+ */
+export function computeServiceDuration(launchIso = '2026-12-17', now = new Date()) {
+  const launch = parseIsoDate(launchIso) || { year: 2026, month: 12, day: 17 };
+  let cur = null;
+  if (typeof now === 'string') {
+    cur = parseIsoDate(now);
+  } else if (now instanceof Date && !Number.isNaN(now.getTime())) {
+    cur = {
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      day: now.getDate(),
+    };
+  }
+  if (!cur) {
+    const fallback = new Date();
+    cur = {
+      year: fallback.getFullYear(),
+      month: fallback.getMonth() + 1,
+      day: fallback.getDate(),
+    };
+  }
+
+  const launchUtc = Date.UTC(launch.year, launch.month - 1, launch.day);
+  const curUtc = Date.UTC(cur.year, cur.month - 1, cur.day);
+  if (curUtc < launchUtc) {
+    return {
+      years: 0,
+      months: 0,
+      days: 0,
+      totalDays: 0,
+      isBeforeLaunch: true,
+      formattedThai: '0 ปี 0 เดือน 0 วัน',
+      formattedShort: '0 วัน',
+    };
+  }
+
+  const totalDays = Math.round((curUtc - launchUtc) / 86400000);
+  let years = cur.year - launch.year;
+  const yearClampDay = Math.min(launch.day, daysInMonth(launch.year + years, launch.month));
+  if (Date.UTC(launch.year + years, launch.month - 1, yearClampDay) > curUtc) {
+    years = Math.max(0, years - 1);
+  }
+
+  let months = (cur.year - (launch.year + years)) * 12 + (cur.month - launch.month);
+  let anchorY = launch.year + years + Math.floor((launch.month - 1 + months) / 12);
+  let anchorM = ((launch.month - 1 + months) % 12) + 1;
+  let anchorD = Math.min(launch.day, daysInMonth(anchorY, anchorM));
+  if (Date.UTC(anchorY, anchorM - 1, anchorD) > curUtc) {
+    months = Math.max(0, months - 1);
+    anchorY = launch.year + years + Math.floor((launch.month - 1 + months) / 12);
+    anchorM = ((launch.month - 1 + months) % 12) + 1;
+    anchorD = Math.min(launch.day, daysInMonth(anchorY, anchorM));
+  }
+
+  const days = Math.max(0, Math.round((curUtc - Date.UTC(anchorY, anchorM - 1, anchorD)) / 86400000));
+  const formattedThai = `${years} ปี ${months} เดือน ${days} วัน`;
+  const shortParts = [];
+  if (years > 0) shortParts.push(`${years} ปี`);
+  if (months > 0) shortParts.push(`${months} เดือน`);
+  if (days > 0 || shortParts.length === 0) shortParts.push(`${days} วัน`);
+
+  return {
+    years,
+    months,
+    days,
+    totalDays,
+    isBeforeLaunch: false,
+    formattedThai,
+    formattedShort: shortParts.join(' '),
+  };
+}
+
+/**
+ * Effective quota scope key for a category (maps department override back to baseCategoryId).
+ */
+export function effectiveCategoryScopeKey(cat) {
+  return String(cat?.baseCategoryId || cat?.BaseCategoryID || cat?.categoryId || cat?.CategoryID || '');
+}
+
+/**
+ * Resolve effective category list for a given departmentId (matching GAS backend logic).
+ * - When !departmentId or 'ALL': returns global categories (!DepartmentID || DepartmentID === 'ALL').
+ * - When departmentId is set: replaces global categories with matching department overrides
+ *   (DepartmentID === deptId && BaseCategoryID === global.CategoryID) and appends dept-custom rows.
+ */
+export function resolveCategoriesForDepartment(allCategories = [], departmentId = '') {
+  const list = Array.isArray(allCategories) ? allCategories : [];
+  const rawDept = String(departmentId || '').trim();
+  const deptId = rawDept === 'ALL' ? '' : rawDept;
+
+  const getDept = (c) => {
+    const d = String(c?.departmentId ?? c?.DepartmentID ?? '').trim();
+    return d === 'ALL' ? '' : d;
+  };
+  const getBase = (c) => String(c?.baseCategoryId ?? c?.BaseCategoryID ?? '').trim();
+  const getId = (c) => String(c?.categoryId ?? c?.CategoryID ?? '').trim();
+  const getSort = (c) => {
+    const n = Number(c?.sortOrder ?? c?.SortOrder);
+    return Number.isFinite(n) ? n : 999;
+  };
+
+  const globals = [];
+  const overridesByBase = new Map();
+  const deptCustoms = [];
+
+  for (const cat of list) {
+    if (!cat) continue;
+    const cDept = getDept(cat);
+    const cBase = getBase(cat);
+    if (!cDept) {
+      globals.push(cat);
+    } else if (deptId && cDept === deptId) {
+      if (cBase) {
+        overridesByBase.set(cBase, cat);
+      } else {
+        deptCustoms.push(cat);
+      }
+    }
+  }
+
+  let resolved;
+  if (!deptId) {
+    resolved = globals.slice();
+  } else {
+    resolved = [];
+    for (const g of globals) {
+      const gId = getId(g);
+      resolved.push(overridesByBase.has(gId) ? overridesByBase.get(gId) : g);
+    }
+    for (const custom of deptCustoms) {
+      resolved.push(custom);
+    }
+  }
+
+  resolved.sort((a, b) => getSort(a) - getSort(b) || getId(a).localeCompare(getId(b)));
+  return resolved;
 }
 
 /**
@@ -569,21 +712,31 @@ export async function copyTextToClipboard(text) {
 }
 
 /* ==========================================================================
-   7. Pure-JS ISO/IEC 18004 QR Code SVG Generator (Versions 1–10, Byte Mode, EC L)
+   7. Pure-JS ISO/IEC 18004 QR Code Generator (Versions 1–20, Byte Mode, EC L)
    ========================================================================== */
 
 const QR_SPEC_L = [
   null,
-  { size: 21, align: [],           blocks: [[1, 19, 7]] },
-  { size: 25, align: [6, 18],      blocks: [[1, 34, 10]] },
-  { size: 29, align: [6, 22],      blocks: [[1, 55, 15]] },
-  { size: 33, align: [6, 26],      blocks: [[1, 80, 20]] },
-  { size: 37, align: [6, 30],      blocks: [[1, 108, 26]] },
-  { size: 41, align: [6, 34],      blocks: [[2, 68, 18]] },
-  { size: 45, align: [6, 22, 38],  blocks: [[2, 78, 20]] },
-  { size: 49, align: [6, 24, 42],  blocks: [[2, 97, 24]] },
-  { size: 53, align: [6, 26, 46],  blocks: [[2, 116, 30]] },
-  { size: 57, align: [6, 28, 50],  blocks: [[2, 68, 18], [2, 69, 18]] },
+  { size: 21, align: [],                blocks: [[1, 19, 7]] },
+  { size: 25, align: [6, 18],           blocks: [[1, 34, 10]] },
+  { size: 29, align: [6, 22],           blocks: [[1, 55, 15]] },
+  { size: 33, align: [6, 26],           blocks: [[1, 80, 20]] },
+  { size: 37, align: [6, 30],           blocks: [[1, 108, 26]] },
+  { size: 41, align: [6, 34],           blocks: [[2, 68, 18]] },
+  { size: 45, align: [6, 22, 38],       blocks: [[2, 78, 20]] },
+  { size: 49, align: [6, 24, 42],       blocks: [[2, 97, 24]] },
+  { size: 53, align: [6, 26, 46],       blocks: [[2, 116, 30]] },
+  { size: 57, align: [6, 28, 50],       blocks: [[2, 68, 18], [2, 69, 18]] },
+  { size: 61, align: [6, 30, 54],       blocks: [[4, 81, 20]] },
+  { size: 65, align: [6, 32, 58],       blocks: [[2, 92, 24], [2, 93, 24]] },
+  { size: 69, align: [6, 34, 62],       blocks: [[4, 107, 26]] },
+  { size: 73, align: [6, 26, 46, 66],   blocks: [[3, 115, 30], [1, 116, 30]] },
+  { size: 77, align: [6, 26, 48, 70],   blocks: [[5, 87, 22], [1, 88, 22]] },
+  { size: 81, align: [6, 26, 50, 74],   blocks: [[5, 98, 24], [1, 99, 24]] },
+  { size: 85, align: [6, 30, 54, 78],   blocks: [[1, 107, 28], [5, 108, 28]] },
+  { size: 89, align: [6, 30, 56, 82],   blocks: [[5, 120, 30], [1, 121, 30]] },
+  { size: 93, align: [6, 30, 58, 86],   blocks: [[3, 113, 28], [4, 114, 28]] },
+  { size: 97, align: [6, 34, 62, 90],   blocks: [[3, 107, 28], [5, 108, 28]] },
 ];
 
 const GF_EXP = new Uint8Array(512);
@@ -639,21 +792,132 @@ function bchRemainder(value, poly, degree) {
   return rem;
 }
 
-function encodeQrMatrix(text) {
+function isQrMasked(maskId, r, c) {
+  switch (maskId) {
+    case 0: return (r + c) % 2 === 0;
+    case 1: return r % 2 === 0;
+    case 2: return c % 3 === 0;
+    case 3: return (r + c) % 3 === 0;
+    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+    case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+    case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+    case 7: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+    default: return false;
+  }
+}
+
+function scoreQrPenalty(mat, n) {
+  let penalty = 0;
+
+  // N1: 5+ consecutive same-color modules in row or column
+  for (let r = 0; r < n; r += 1) {
+    let runVal = mat[r][0];
+    let runLen = 1;
+    for (let c = 1; c < n; c += 1) {
+      if (mat[r][c] === runVal) {
+        runLen += 1;
+      } else {
+        if (runLen >= 5) penalty += 3 + (runLen - 5);
+        runVal = mat[r][c];
+        runLen = 1;
+      }
+    }
+    if (runLen >= 5) penalty += 3 + (runLen - 5);
+  }
+  for (let c = 0; c < n; c += 1) {
+    let runVal = mat[0][c];
+    let runLen = 1;
+    for (let r = 1; r < n; r += 1) {
+      if (mat[r][c] === runVal) {
+        runLen += 1;
+      } else {
+        if (runLen >= 5) penalty += 3 + (runLen - 5);
+        runVal = mat[r][c];
+        runLen = 1;
+      }
+    }
+    if (runLen >= 5) penalty += 3 + (runLen - 5);
+  }
+
+  // N2: 2x2 blocks of same color
+  for (let r = 0; r < n - 1; r += 1) {
+    for (let c = 0; c < n - 1; c += 1) {
+      const v = mat[r][c];
+      if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) {
+        penalty += 3;
+      }
+    }
+  }
+
+  // N3: 1:1:3:1:1 pattern preceded or followed by 4 light modules (11 modules total)
+  const isFinderLikeA = (get) =>
+    get(0) === -1 && get(1) === -1 && get(2) === -1 && get(3) === -1 &&
+    get(4) === 1 && get(5) === -1 && get(6) === 1 && get(7) === 1 &&
+    get(8) === 1 && get(9) === -1 && get(10) === 1;
+  const isFinderLikeB = (get) =>
+    get(0) === 1 && get(1) === -1 && get(2) === 1 && get(3) === 1 &&
+    get(4) === 1 && get(5) === -1 && get(6) === 1 && get(7) === -1 &&
+    get(8) === -1 && get(9) === -1 && get(10) === -1;
+
+  for (let r = 0; r < n; r += 1) {
+    const row = mat[r];
+    for (let c = 0; c <= n - 11; c += 1) {
+      const get = (k) => row[c + k];
+      if (isFinderLikeA(get) || isFinderLikeB(get)) penalty += 40;
+    }
+  }
+  for (let c = 0; c < n; c += 1) {
+    for (let r = 0; r <= n - 11; r += 1) {
+      const get = (k) => mat[r + k][c];
+      if (isFinderLikeA(get) || isFinderLikeB(get)) penalty += 40;
+    }
+  }
+
+  // N4: Proportion of dark modules relative to 50%
+  let darkCount = 0;
+  for (let r = 0; r < n; r += 1) {
+    for (let c = 0; c < n; c += 1) {
+      if (mat[r][c] === 1) darkCount += 1;
+    }
+  }
+  const percent = (darkCount * 100) / (n * n);
+  const prev5 = Math.floor(percent / 5) * 5;
+  const next5 = Math.ceil(percent / 5) * 5;
+  penalty += Math.min(Math.abs(prev5 - 50), Math.abs(next5 - 50)) * 2;
+
+  return penalty;
+}
+
+function writeFormatInfo(setMod, n, maskId) {
+  const fmtData = (0b01 << 3) | (maskId & 0x7); // EC Level L (01) + maskId (0..7)
+  const fmtBits = ((fmtData << 10) | bchRemainder(fmtData, 0x537, 10)) ^ 0x5412;
+  const fmtBit = (idx) => ((fmtBits >>> idx) & 1) === 1;
+
+  for (let i = 0; i <= 5; i += 1) setMod(8, i, fmtBit(14 - i), true);
+  setMod(8, 7, fmtBit(8), true);
+  setMod(8, 8, fmtBit(7), true);
+  setMod(7, 8, fmtBit(6), true);
+  for (let i = 0; i <= 5; i += 1) setMod(5 - i, 8, fmtBit(5 - i), true);
+
+  for (let i = 0; i <= 7; i += 1) setMod(8, n - 1 - i, fmtBit(i), true);
+  for (let i = 0; i <= 6; i += 1) setMod(n - 1 - i, 8, fmtBit(14 - i), true);
+}
+
+export function encodeQrMatrix(text) {
   const bytes = new TextEncoder().encode(String(text || ''));
   let version = -1;
   let totalDataCw = 0;
   for (let v = 1; v < QR_SPEC_L.length; v += 1) {
     const cap = QR_SPEC_L[v].blocks.reduce((acc, [cnt, dc]) => acc + cnt * dc, 0);
-    const headerBytes = v >= 10 ? 3 : 2; // 4-bit mode + 8/16-bit len + 4-bit terminator approx
-    if (bytes.length + headerBytes <= cap) {
+    const neededBits = 4 + (v >= 10 ? 16 : 8) + bytes.length * 8;
+    if (neededBits <= cap * 8) {
       version = v;
       totalDataCw = cap;
       break;
     }
   }
   if (version === -1) {
-    throw new Error('ข้อความยาวเกินขีดจำกัด QR Code (สูงสุด 270 ตัวอักษร)');
+    throw new Error('ข้อความยาวเกินขีดจำกัด QR Code (สูงสุด 858 ไบต์ สำหรับ Version 20)');
   }
 
   const spec = QR_SPEC_L[version];
@@ -707,12 +971,12 @@ function encodeQrMatrix(text) {
   }
 
   const n = spec.size;
-  const mat = Array.from({ length: n }, () => new Int8Array(n)); // 0=empty, 1=dark, -1=light
+  const baseMat = Array.from({ length: n }, () => new Int8Array(n)); // 0=empty, 1=dark, -1=light
   const isFunc = Array.from({ length: n }, () => new Uint8Array(n));
 
-  const setMod = (r, c, dark, fn = true) => {
+  const setBaseMod = (r, c, dark, fn = true) => {
     if (r < 0 || c < 0 || r >= n || c >= n) return;
-    mat[r][c] = dark ? 1 : -1;
+    baseMat[r][c] = dark ? 1 : -1;
     if (fn) isFunc[r][c] = 1;
   };
 
@@ -727,7 +991,7 @@ function encodeQrMatrix(text) {
         const dark =
           inOuter &&
           (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
-        setMod(r, c, dark, true);
+        setBaseMod(r, c, dark, true);
       }
     }
   };
@@ -737,26 +1001,26 @@ function encodeQrMatrix(text) {
 
   // Timing patterns
   for (let i = 8; i < n - 8; i += 1) {
-    if (!isFunc[6][i]) setMod(6, i, i % 2 === 0, true);
-    if (!isFunc[i][6]) setMod(i, 6, i % 2 === 0, true);
+    if (!isFunc[6][i]) setBaseMod(6, i, i % 2 === 0, true);
+    if (!isFunc[i][6]) setBaseMod(i, 6, i % 2 === 0, true);
   }
 
-  // Alignment patterns
+  // Alignment patterns (skip ONLY the 3 Finder+Separator regions; NEVER skip timing line centers!)
   const centers = spec.align;
   for (const r of centers) {
     for (const c of centers) {
-      if (isFunc[r][c]) continue;
+      if ((r <= 8 && c <= 8) || (r <= 8 && c >= n - 9) || (r >= n - 9 && c <= 8)) continue;
       for (let dr = -2; dr <= 2; dr += 1) {
         for (let dc = -2; dc <= 2; dc += 1) {
           const dist = Math.max(Math.abs(dr), Math.abs(dc));
-          setMod(r + dr, c + dc, dist === 0 || dist === 2, true);
+          setBaseMod(r + dr, c + dc, dist === 0 || dist === 2, true);
         }
       }
     }
   }
 
   // Dark module & reserve format areas
-  setMod(n - 8, 8, true, true);
+  setBaseMod(n - 8, 8, true, true);
   for (let i = 0; i < 9; i += 1) {
     if (!isFunc[8][i]) isFunc[8][i] = 1;
     if (!isFunc[i][8]) isFunc[i][8] = 1;
@@ -773,16 +1037,17 @@ function encodeQrMatrix(text) {
       const dark = ((vBits >>> i) & 1) === 1;
       const a = Math.floor(i / 3);
       const b = n - 11 + (i % 3);
-      setMod(a, b, dark, true);
-      setMod(b, a, dark, true);
+      setBaseMod(a, b, dark, true);
+      setBaseMod(b, a, dark, true);
     }
   }
 
-  // Place data bits in zig-zag columns
+  // Collect zig-zag data module bit positions
   const bitStream = [];
   for (const byte of interleaved) {
     for (let i = 7; i >= 0; i -= 1) bitStream.push((byte >>> i) & 1);
   }
+  const dataSlots = [];
   let bi = 0;
   let upward = true;
   for (let right = n - 1; right >= 1; right -= 2) {
@@ -794,35 +1059,41 @@ function encodeQrMatrix(text) {
         if (isFunc[r][c]) continue;
         const bit = bi < bitStream.length ? bitStream[bi] : 0;
         bi += 1;
-        // Mask pattern 0: (r + c) % 2 === 0
-        const masked = ((r + c) % 2 === 0) ? bit ^ 1 : bit;
-        mat[r][c] = masked ? 1 : -1;
+        dataSlots.push({ r, c, bit });
       }
     }
     upward = !upward;
   }
 
-  // Write format info for EC Level L (01) + Mask 0 (000) => 0b01000 = 8
-  const fmtData = (0b01 << 3) | 0;
-  const fmtBits = ((fmtData << 10) | bchRemainder(fmtData, 0x537, 10)) ^ 0x5412;
-  const fmtBit = (idx) => ((fmtBits >>> idx) & 1) === 1;
+  // Evaluate all 8 mask patterns (0..7) and select lowest penalty score
+  let bestScore = Infinity;
+  let bestMat = null;
 
-  for (let i = 0; i <= 5; i += 1) setMod(8, i, fmtBit(14 - i), true);
-  setMod(8, 7, fmtBit(8), true);
-  setMod(8, 8, fmtBit(7), true);
-  setMod(7, 8, fmtBit(6), true);
-  for (let i = 0; i <= 5; i += 1) setMod(5 - i, 8, fmtBit(5 - i), true);
+  for (let maskId = 0; maskId < 8; maskId += 1) {
+    const candidate = baseMat.map((row) => new Int8Array(row));
+    for (let k = 0; k < dataSlots.length; k += 1) {
+      const { r, c, bit } = dataSlots[k];
+      const masked = isQrMasked(maskId, r, c) ? bit ^ 1 : bit;
+      candidate[r][c] = masked ? 1 : -1;
+    }
+    writeFormatInfo((r, c, dark) => {
+      candidate[r][c] = dark ? 1 : -1;
+    }, n, maskId);
 
-  for (let i = 0; i <= 7; i += 1) setMod(8, n - 1 - i, fmtBit(i), true);
-  for (let i = 0; i <= 6; i += 1) setMod(n - 7 + i, 8, fmtBit(14 - i), true);
+    const score = scoreQrPenalty(candidate, n);
+    if (score < bestScore) {
+      bestScore = score;
+      bestMat = candidate;
+    }
+  }
 
-  return mat;
+  return bestMat;
 }
 
 /**
  * Generate a crisp, zero-dependency, scannable QR Code inline SVG string.
  */
-export function generateQrSvg(text, { size = 220, fg = '#16332f', bg = '#ffffff', quietZone = 4 } = {}) {
+export function generateQrSvg(text, { size = 220, fg = '#0F172A', bg = '#FFFFFF', quietZone = 4 } = {}) {
   const mat = encodeQrMatrix(text);
   const n = mat.length;
   const total = n + quietZone * 2;
@@ -835,4 +1106,38 @@ export function generateQrSvg(text, { size = 220, fg = '#16332f', bg = '#ffffff'
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" role="img" aria-label="QR Code เชื่อมต่อ Wela" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="${escapeHtml(bg)}"/><path d="${path}" fill="${escapeHtml(fg)}"/></svg>`;
+}
+
+/**
+ * Rasterize a QR SVG string into a crisp high-resolution PNG Blob.
+ */
+export async function qrSvgToPngBlob(svgString, sizePx = 640) {
+  const svgBlob = new Blob([String(svgString || '')], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const canvas = document.createElement('canvas');
+  canvas.width = sizePx;
+  canvas.height = sizePx;
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('ไม่สามารถแปลง QR SVG เป็น PNG ได้'));
+      image.src = url;
+    });
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, sizePx, sizePx);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, sizePx, sizePx);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('ไม่สามารถสร้างไฟล์ PNG ได้'));
+      }, 'image/png');
+    });
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    URL.revokeObjectURL(url);
+  }
 }
