@@ -1,1 +1,116 @@
-# Wela
+# Wela · เวลา (เวร + ลา = เวลา)
+
+> **Version:** `1.0.0` (Semantic Versioning 2.0.0) · **Schema:** `v1` · **Calendar Floor:** พ.ศ. 2570 (`2027-01-01`)  
+> **Zero-Cost Modular PWA** สำหรับจัดการปฏิทิน **ลงเวร จองวันลา และบันทึกการไปราชการ/ประชุม/อบรม** ร่วมกันภายในห้องปฏิบัติการทางการแพทย์และหน่วยงานโรงพยาบาล — พัฒนาบน **GitHub Pages + Google Apps Script + Google Sheets** พร้อมรองรับการ Fork/Clone ไปใช้งานในองค์กรอื่นได้ 100%
+
+---
+
+## จุดเด่นของระบบ (Key Features)
+
+- **ปฏิทินเวร–ลาแบบแยกโซน (Dual-Zone Thai Calendar พ.ศ. 2570+):**
+  - แสดงสัปดาห์เริ่มวันอาทิตย์ (อา.–ส.) พร้อมตัวเลข **จำนวนคนปฏิบัติงานคงเหลือ (`X/Y คน`)** รายวัน
+  - **โซนบน (ลา + ไปราชการ):** เรียงตามลำดับคิวชัดเจน (`#1`, `#2`, `สำรอง #1`) พร้อมรูปโปรไฟล์ขนาดเล็กและชื่อเล่น
+  - **โซนล่าง (เวร):** แยกพื้นหลังและเส้นคั่นชัดเจนตามประเภทเวร (เจาะเลือดเช้า, เวรบ่าย, เวรวันหยุดราชการ)
+  - รองรับทั้ง **Desktop 7 คอลัมน์** และ **Mobile PWA** (Compact Month + Day Agenda Panel / Agenda List)
+- **ระบบโควต้าและคิวสำรองอัตโนมัติ (FIFO Confirmed & Standby Queue):**
+  - จัดคิวตามเวลาบันทึก (`QueueTimestamp`) ภายใต้ `LockService` กันข้อมูลชนกัน
+  - เมื่อคิวหลักยกเลิก ย้ายวัน หรือเพิ่มโควต้า ระบบเลื่อน **คิวสำรอง** ขึ้นเป็นคิวหลักอัตโนมัติพร้อมแจ้งเตือน In-App และอีเมล HTML
+  - เปลี่ยนเฉพาะประเภทการลาในวันเดิม **คงลำดับคิวเดิมไว้ 100%**; ลดโควต้าภายหลัง **ไม่ลดขั้น** คิวหลักเดิม (Grandfathered)
+  - ล็อกการลงเวร–ลาจนกว่า Admin หรือหัวหน้ากลุ่มงานจะตั้งค่าโควต้าเริ่มต้น (Quota Setup Gate)
+- **กฎการลาและวันหยุดไทยครบถ้วน:**
+  - รองรับประเภทการลาตามระเบียบฯ 11 ประเภท, เวร 3 ประเภท และไปราชการ/ประชุม/อบรม 3 ประเภท (ปรับแต่งเพิ่ม/แก้ไขได้ในหน้า Admin)
+  - **ลาครึ่งวัน (`am`/`pm`):** นับกินโควต้า `1` ช่องของวันนั้น แต่นับสถิติ `0.5` วัน และหักกำลังคน `0.5` (สูงสุด `1.0`/คน/วัน)
+  - **จองช่วงหลายวัน:** ข้ามวันเสาร์–อาทิตย์และวันหยุดราชการ (`public_holiday`) อัตโนมัติ แต่ **ไม่ข้ามวันเทศกาลสากล** (`observance` เช่น วันคริสต์มาส)
+  - ซิงก์ปฏิทินวันหยุดไทยจาก Google Calendar อัตโนมัติทุกวัน โดย **ไม่เขียนทับวันหยุดที่ Admin ตั้งค่าเอง**
+- **ความปลอดภัยและสิทธิ์การใช้งาน (Auth, RBAC & Multi-Org):**
+  - **Zero Secrets in Repo:** ไม่มี GAS URL, Google Sheet ID, Secret Key หรืออีเมลฝังในโค้ด
+  - สมัครสมาชิกยืนยันตัวตนด้วย **Email OTP 6 หลัก** และรอ Admin อนุมัติ; ล็อกอินได้ทั้ง Password (Salted HMAC-SHA256) และ Email OTP; Session Token อายุ 30 วันแบบ Stateless HMAC-SHA256 พร้อม `TokenVersion`
+  - **Department Isolation:** บทบาท `admin`, `head`, `staff` แยกขอบเขตกลุ่มงานฝั่ง Server; Staff ลงย้อนหลังได้ไม่เกิน 30 วัน ส่วน Head/Admin ไม่จำกัดและลงแทนสมาชิกได้; **Audit Log** เห็นครบเฉพาะ Admin ส่วน Head และ Staff เห็นเฉพาะรายการของตนเอง
+- **Dashboard สถิติ, รายงาน และ PWA ออฟไลน์:**
+  - สรุปสถิติรายบุคคล/รายเดือน/รายปี สลับได้ระหว่าง **ปีงบประมาณไทย (ต.ค.–ก.ย.)** และ **ปีปฏิทิน (ม.ค.–ธ.ค.)**
+  - Export CSV/Excel (UTF-8 BOM) พร้อมตัวป้องกัน **CSV Formula Injection**, พิมพ์ **A4 แนวนอน**, คัดลอกสรุปส่งกลุ่ม **LINE** ใน 1 คลิก
+  - โทนสี OKLCH **"ศิลาดล & แสงเช้า"** (Light/Dark Mode), ฟอนต์ไทย `Anuphan` + `IBM Plex Sans Thai` ปลอดภัยต่อสระ-วรรณยุกต์ 4 ชั้น, Zero-Emoji UI Chrome และโหมด **Offline Read-Only** ผ่าน Service Worker + SWR Cache
+
+---
+
+## ทดลองใช้งานทันที (Demo Mode Quickstart)
+
+คุณสามารถเปิดทดสอบฟีเจอร์ทั้งหมดของ Wela ได้ทันทีโดย **ไม่ต้องติดตั้ง Google Sheets หรือ Apps Script** ด้วยระบบ **L0 Demo Mode (`js/mockApi.js`)** ที่จำลองการทำงานครบทั้ง 32 RPC Actions พร้อมข้อมูลตัวอย่าง พ.ศ. 2570 (2 กลุ่มงาน, คิวหลัก/คิวสำรอง, ลาครึ่งวัน, วันหยุดราชการ vs คริสต์มาส, สถิติ และ Audit Log):
+
+1. รันเซิร์ฟเวอร์ Static ในเครื่องจากโฟลเดอร์โปรเจกต์ (เลือกวิธีใดวิธีหนึ่ง):
+   ```bash
+   # ใช้ Python 3
+   python -m http.server 8080
+
+   # หรือใช้ Node.js (npx)
+   npx serve . -l 8080
+   ```
+2. เปิดเบราว์เซอร์ไปที่ `http://localhost:8080`
+3. กดปุ่ม **"เข้าสู่โหมดทดลองใช้งาน (Demo Mode)"** บนหน้าเชื่อมต่อองค์กร
+4. ทดลองสลับบทบาทระหว่าง **ผู้ดูแลระบบ (`admin`)**, **หัวหน้ากลุ่มงาน (`head`)** และ **เจ้าหน้าที่ (`staff`)** เพื่อทดสอบทุกหน้าจอและสิทธิ์การใช้งาน (รหัส OTP จำลองใน Demo Mode คือ `123456`)
+
+---
+
+## สถาปัตยกรรมระบบ (Architecture Overview)
+
+```text
+[Browser / iOS & Android PWA on GitHub Pages]
+   │  ES Modules (index.html, css/*, js/*, sw.js, manifest.json)
+   │  Connection: Magic Link (?api=...) / QR / localStorage / optional js/org-config.js
+   ▼  HTTPS POST (Content-Type: text/plain;charset=utf-8, redirect: 'follow')
+[Google Apps Script Web App — 10 Modular Files (gas/00_Config.gs .. gas/09_Main.gs)]
+   ├── 32 JSON RPC Actions (doPost / doGet)
+   ├── Salted HMAC-SHA256 Passwords + 30-Day Stateless HMAC Tokens + Email OTP
+   ├── LockService.getScriptLock() on all writes + Chunked CacheService
+   ├── PropertiesService (Secrets, Telegram config, Sync timestamps)
+   └── Daily Time-Driven Trigger (Google Thai Holidays Sync)
+   ▼  Batch getValues / setValues
+[Private Google Sheets Database — 10 Tabs]
+   Users | Avatars | Departments | Categories | Quotas |
+   Bookings | Holidays | Notifications | AuditLogs | Settings
+```
+
+### โครงสร้างไฟล์หลัก (Repository Layout)
+
+| เส้นทาง | คำอธิบาย |
+|---|---|
+| `index.html`, `manifest.json`, `sw.js` | App Shell, PWA Manifest และ Service Worker (`wela-v1.0.0`) |
+| `assets/icons/` | ไอคอน Clock-Petal "W" (`favicon.svg`, `icon-192.png`, `icon-512.png`, `maskable-icon-512.png`, `apple-touch-icon.png`) |
+| `css/` | OKLCH Design Tokens (`tokens.css`), Base & Print CSS (`base.css`), Components (`components.css`), Layout (`layout.css`) |
+| `js/` | Frontend ES Modules (`version.js`, `config.js`, `org-config.js`, `api.js`, `mockApi.js`, `state.js`, `utils.js`, `icons.js`, `ui.js`, `app.js`, `modules/*`) |
+| `gas/` | โค้ด Backend 10 ไฟล์ (`00_Config.gs` – `09_Main.gs`) สำหรับคัดลอกวางใน Google Apps Script Web Editor (ไม่ใช้ `clasp`) |
+| `tests/` | ชุดสคริปต์ตรวจสอบ Syntax, API Contract 32 Actions, Hygiene, SemVer และ Unit Tests (`node:test`) |
+| `VERSION.json` | เมทาดาทาเลขเวอร์ชัน (`1.0.0`), `schemaVersion` และ `minCalendarDate` |
+| `DEPLOY_GUIDE.md` | **คู่มือติดตั้งและใช้งานทีละขั้นตอนภาษาไทย** สำหรับผู้ดูแลระบบและโรงพยาบาลอื่น |
+| `SPEC.md` | เอกสารสเปกทางเทคนิคและกฎธุรกิจฉบับสมบูรณ์ |
+| `CHANGELOG.md` | บันทึกการเปลี่ยนแปลงตามมาตรฐาน Keep a Changelog & SemVer |
+
+---
+
+## การติดตั้งใช้งานจริง (Production Deployment)
+
+อ่านคู่มือภาษาไทยแบบละเอียดทีละขั้นตอน (ตั้งแต่สร้าง Google Sheet, วางไฟล์ GAS ทั้ง 10 ไฟล์, รัน `setupWelaDatabase()`, Deploy Web App, เปิด GitHub Pages, เชื่อมต่อผ่าน Magic Link/QR, ติดตั้ง PWA บน iOS/Android จนถึงการ Clone ไปใช้ในโรงพยาบาลอื่น) ได้ที่:
+
+- **[DEPLOY_GUIDE.md](./DEPLOY_GUIDE.md)** — คู่มือติดตั้งและนำไปใช้งานจริง (ภาษาไทย)
+- **[SPEC.md](./SPEC.md)** — สเปกทางเทคนิค โครงสร้างฐานข้อมูล และสัญญา API ครบ 32 Actions
+- **[CHANGELOG.md](./CHANGELOG.md)** — ประวัติการเปลี่ยนแปลงเวอร์ชัน
+
+---
+
+## การทดสอบอัตโนมัติ (Automated Verification & Tests)
+
+ต้องใช้ Node.js `v18+` (ใช้ `node:test` ในตัว ไม่ต้องติดตั้ง dependency ภายนอก):
+
+```bash
+# 1. ตรวจสอบ JS/JSON Syntax, GAS global-scope collision, 32-action API contract, Zero-Secret hygiene, SemVer sync และ sw.js assets
+node tests/verifySyntaxAndContract.js
+
+# 2. รัน Unit Tests ทั้งหมด (Queue Engine, Holiday Classifier, RBAC, Calendar/CSV Utils)
+node --test tests/*.test.js
+```
+
+---
+
+## Semantic Versioning (`VERSION.json`)
+
+ระบบควบคุมเลขเวอร์ชันแบบ `MAJOR.MINOR.PATCH` เริ่มต้นที่ **`1.0.0`** โดยซิงก์ตรงกันทุกจุด (`VERSION.json`, `js/version.js`, `sw.js`, `manifest.json`, `js/config.js`, `gas/00_Config.gs`, `CHANGELOG.md`, `SPEC.md`, `README.md`, `DEPLOY_GUIDE.md`) และตรวจสอบอัตโนมัติผ่าน `tests/verifySyntaxAndContract.js`

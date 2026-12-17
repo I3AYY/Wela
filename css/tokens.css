@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Wela v1.0.0 — Design Tokens ("ศิลาดล & แสงเช้า" / Celadon & Morning Light)
+   3-Tier OKLCH Token Architecture + Scoped Hybrid Archetypes + Thai Safety
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ── Brand Hue Anchor ── */
+  --brand-hue: 175;
+
+  /* ── Font Stacks (Thai 4-Tier Vowel Safe) ── */
+  --font-display: "Anuphan", "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", "Anuphan", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* ── Type Scale ── */
+  --text-2xs: 0.72rem;
+  --text-xs:  0.78rem;
+  --text-sm:  0.875rem;
+  --text-base: 0.96875rem;
+  --text-lg:  1.125rem;
+  --text-xl:  clamp(1.25rem, 1.1rem + 0.55vw, 1.5rem);
+  --text-2xl: clamp(1.5rem, 1.3rem + 0.8vw, 1.875rem);
+  --text-kpi: clamp(1.625rem, 1.35rem + 1vw, 2.125rem);
+
+  /* ── Thai Vertical Rhythm Invariants (Never < 1.35!) ── */
+  --leading-heading: 1.40;
+  --leading-body:    1.65;
+  --leading-control: 1.50;
+
+  /* ── 60-30-10 Tinted Neutrals (Light Mode) ── */
+  --surface-0:      oklch(0.985 0.006 var(--brand-hue)); /* 60% Canvas */
+  --surface-1:      oklch(1.000 0.000 0);                /* 30% Solid Cards, Calendar Cells, Tables */
+  --surface-2:      oklch(0.996 0.004 var(--brand-hue)); /* Floating Chrome, Modals, Sticky Headers */
+  --surface-subtle: oklch(0.962 0.010 var(--brand-hue)); /* Soft Zone Tint (Shift Zone, Zebra) */
+  --surface-sunken: oklch(0.946 0.011 var(--brand-hue)); /* Recessed Inputs, Tracks, Skeletons */
+
+  /* ── Text Ink Hierarchy (WCAG AA >= 4.5:1) ── */
+  --ink-1: oklch(0.24 0.018 180);
+  --ink-2: oklch(0.46 0.016 180);
+  --ink-3: oklch(0.58 0.012 180);
+  --ink-on-accent: oklch(0.99 0.004 175);
+
+  /* ── Hairline Borders ── */
+  --border-subtle: oklch(0.905 0.010 var(--brand-hue));
+  --border-strong: oklch(0.830 0.015 var(--brand-hue));
+
+  /* ── 10% Brand Accent: Celadon Mint-Teal (175°) ── */
+  --brand:        oklch(0.54 0.11 175);
+  --brand-hover:  oklch(0.48 0.115 175);
+  --brand-soft:   oklch(0.94 0.035 175);
+  --brand-border: oklch(0.82 0.065 175);
+  --brand-ink:    oklch(0.37 0.095 175);
+
+  /* ── Semantic Domain Colors (Perceptual OKLCH) ── */
+  /* Leave: Warm Coral-Peach (38°) */
+  --leave:        oklch(0.60 0.13 38);
+  --leave-soft:   oklch(0.945 0.042 38);
+  --leave-border: oklch(0.84 0.075 38);
+  --leave-ink:    oklch(0.42 0.12 38);
+
+  /* Shift: Cerulean Sky (235°) */
+  --shift:        oklch(0.55 0.12 235);
+  --shift-soft:   oklch(0.945 0.035 235);
+  --shift-border: oklch(0.84 0.065 235);
+  --shift-ink:    oklch(0.39 0.11 235);
+
+  /* Official Duty: Soft Indigo-Slate (265°) */
+  --duty:         oklch(0.53 0.09 265);
+  --duty-soft:    oklch(0.94 0.030 265);
+  --duty-border:  oklch(0.84 0.055 265);
+  --duty-ink:     oklch(0.39 0.085 265);
+
+  /* Standby Queue / Warning: Warm Marigold (78°) */
+  --standby:        oklch(0.62 0.13 78);
+  --standby-soft:   oklch(0.955 0.050 78);
+  --standby-border: oklch(0.84 0.085 78);
+  --standby-ink:    oklch(0.44 0.115 74);
+
+  /* Public Holiday / Danger: Soft Rose (25°) */
+  --holiday:        oklch(0.56 0.15 25);
+  --holiday-soft:   oklch(0.955 0.035 25);
+  --holiday-border: oklch(0.86 0.070 25);
+  --holiday-ink:    oklch(0.43 0.14 25);
+
+  /* Festive / Observance / Success: Fresh Emerald (150°) */
+  --festive:        oklch(0.52 0.12 150);
+  --festive-soft:   oklch(0.945 0.040 150);
+  --festive-border: oklch(0.83 0.065 150);
+  --festive-ink:    oklch(0.38 0.105 150);
+
+  /* Generic Status Aliases */
+  --ok-ink:     var(--festive-ink);
+  --ok-bg:      var(--festive-soft);
+  --warn-ink:   var(--standby-ink);
+  --warn-bg:    var(--standby-soft);
+  --danger-ink: var(--holiday-ink);
+  --danger-bg:  var(--holiday-soft);
+
+  /* ── Weekend Subtle Surface ── */
+  --weekend-bg: oklch(0.972 0.008 30);
+
+  /* ── Selective Glassmorphism (Floating Chrome Only) ── */
+  --glass-bg: oklch(0.996 0.004 175 / 0.80);
+  --glass-solid: var(--surface-2);
+
+  /* ── Overhead Light Source: Layered Tinted Shadows ── */
+  --shadow-color: oklch(0.24 0.025 var(--brand-hue));
+  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.85);
+
+  --elev-1:
+    var(--rim-top),
+    0 1px 2px 0 oklch(0.24 0.025 175 / 0.05),
+    0 3px 8px -2px oklch(0.24 0.025 175 / 0.05);
+
+  --elev-2:
+    var(--rim-top),
+    0 1px 2px 0 oklch(0.24 0.025 175 / 0.06),
+    0 6px 16px -4px oklch(0.24 0.025 175 / 0.08),
+    0 16px 32px -8px oklch(0.24 0.025 175 / 0.05);
+
+  --elev-3:
+    var(--rim-top),
+    0 2px 4px 0 oklch(0.24 0.025 175 / 0.08),
+    0 12px 28px -6px oklch(0.24 0.025 175 / 0.12),
+    0 28px 56px -12px oklch(0.24 0.025 175 / 0.08);
+
+  /* ── Motion & Zero-Library Spring Physics ── */
+  --dur-press:  100ms;
+  --dur-micro:  160ms;
+  --dur-ui:     220ms;
+  --dur-exit:   155ms;
+  --dur-spring: 380ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter:  cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit:   cubic-bezier(0.4, 0, 1, 1);
+  --spring-smooth: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%,
+    1.017 19%, 1.019 22.8%, 1.004 28.8%, 1 38%, 1
+  );
+  --spring-bouncy: linear(
+    0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%,
+    0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%,
+    1.015 55%, 1.017 63.9%, 1.001 85.9%, 1
+  );
+
+  /* ── Layout Dimensions ── */
+  --topbar-h: 3.75rem;
+  --sidebar-w: 15.25rem;
+  --bottom-dock-h: 4.25rem;
+  --radius-sm: 0.45rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 999px;
+}
+
+/* ── Dark Mode (+0.04 L Surface Elevation Steps, ZERO #000000) ── */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface-0:      oklch(0.180 0.012 var(--brand-hue));
+  --surface-1:      oklch(0.220 0.014 var(--brand-hue));
+  --surface-2:      oklch(0.260 0.016 var(--brand-hue));
+  --surface-subtle: oklch(0.200 0.013 var(--brand-hue));
+  --surface-sunken: oklch(0.150 0.011 var(--brand-hue));
+
+  --ink-1: oklch(0.94 0.008 180);
+  --ink-2: oklch(0.76 0.012 180);
+  --ink-3: oklch(0.60 0.010 180);
+  --ink-on-accent: oklch(0.16 0.018 175);
+
+  --border-subtle: oklch(1 0 0 / 0.09);
+  --border-strong: oklch(1 0 0 / 0.17);
+
+  --brand:        oklch(0.74 0.10 175);
+  --brand-hover:  oklch(0.79 0.105 175);
+  --brand-soft:   oklch(0.28 0.045 175);
+  --brand-border: oklch(0.42 0.065 175);
+  --brand-ink:    oklch(0.86 0.08 175);
+
+  --leave:        oklch(0.77 0.11 38);
+  --leave-soft:   oklch(0.29 0.050 38);
+  --leave-border: oklch(0.44 0.075 38);
+  --leave-ink:    oklch(0.89 0.075 38);
+
+  --shift:        oklch(0.75 0.10 235);
+  --shift-soft:   oklch(0.28 0.050 235);
+  --shift-border: oklch(0.43 0.075 235);
+  --shift-ink:    oklch(0.88 0.070 235);
+
+  --duty:         oklch(0.74 0.08 265);
+  --duty-soft:    oklch(0.28 0.042 265);
+  --duty-border:  oklch(0.43 0.065 265);
+  --duty-ink:     oklch(0.87 0.065 265);
+
+  --standby:        oklch(0.80 0.12 78);
+  --standby-soft:   oklch(0.30 0.052 78);
+  --standby-border: oklch(0.47 0.085 78);
+  --standby-ink:    oklch(0.91 0.085 78);
+
+  --holiday:        oklch(0.74 0.13 25);
+  --holiday-soft:   oklch(0.29 0.055 25);
+  --holiday-border: oklch(0.46 0.085 25);
+  --holiday-ink:    oklch(0.89 0.085 25);
+
+  --festive:        oklch(0.74 0.11 150);
+  --festive-soft:   oklch(0.28 0.048 150);
+  --festive-border: oklch(0.43 0.075 150);
+  --festive-ink:    oklch(0.88 0.080 150);
+
+  --weekend-bg: oklch(0.205 0.015 30);
+
+  --glass-bg: oklch(0.240 0.015 175 / 0.82);
+  --glass-solid: var(--surface-2);
+
+  --rim-top: inset 0 1px 0 0 oklch(1 0 0 / 0.09);
+  --elev-1:
+    var(--rim-top),
+    0 1px 3px 0 oklch(0.06 0.01 175 / 0.25);
+  --elev-2:
+    var(--rim-top),
+    0 6px 18px -4px oklch(0.06 0.01 175 / 0.35),
+    0 16px 32px -8px oklch(0.06 0.01 175 / 0.25);
+  --elev-3:
+    var(--rim-top),
+    0 12px 28px -6px oklch(0.06 0.01 175 / 0.45),
+    0 28px 56px -12px oklch(0.06 0.01 175 / 0.35);
+}
+
+/* ── Tier 2: Scoped Hybrid Archetypes ── */
+[data-archetype="utility-pwa"] {
+  --space-unit: 1rem;
+  --section-gap: 1.5rem;
+  --control-h: 2.75rem;
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+  --elev-card: var(--elev-1);
+  --motion-curve: var(--spring-smooth);
+}
+
+[data-archetype="dashboard"] {
+  --space-unit: 0.75rem;
+  --section-gap: 1.25rem;
+  --control-h: 2.35rem;
+  --radius-card: 0.625rem;
+  --radius-control: 0.45rem;
+  --elev-card: none;
+  --dur-ui: 150ms;
+  --motion-curve: var(--ease-snappy);
+}
+
+@media (pointer: coarse) {
+  [data-archetype="dashboard"] {
+    --control-h: 2.75rem;
+  }
+}

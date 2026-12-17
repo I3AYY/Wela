@@ -1,0 +1,50 @@
+{
+  "name": "Wela · ปฏิทินเวรและวันลา",
+  "short_name": "Wela",
+  "description": "ปฏิทินลงเวร จองวันลา และไปราชการร่วมกันสำหรับทีมงานห้องปฏิบัติการทางการแพทย์ (เวร + ลา = เวลา)",
+  "version": "1.0.0",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#F3FAF8",
+  "theme_color": "#2F8F83",
+  "lang": "th",
+  "dir": "ltr",
+  "categories": [
+    "productivity",
+    "medical",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/maskable-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

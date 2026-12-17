@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
+  <defs>
+    <linearGradient id="wela-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6FCFA"/>
+      <stop offset="52%" stop-color="#E6F6F1"/>
+      <stop offset="100%" stop-color="#D4EEE6"/>
+    </linearGradient>
+    <radialGradient id="wela-dawn" cx="24" cy="14" r="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF0E4" stop-opacity="0.9"/>
+      <stop offset="68%" stop-color="#FFF0E4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wela-teal" x1="11" y1="18" x2="37" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2FA698"/>
+      <stop offset="100%" stop-color="#1D796E"/>
+    </linearGradient>
+    <linearGradient id="wela-coral" x1="24" y1="11.3" x2="24" y2="20.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F29E7D"/>
+      <stop offset="100%" stop-color="#DF7754"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft Celadon & Morning Light ceramic squircle -->
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.5" fill="url(#wela-bg)"/>
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.5" fill="url(#wela-dawn)"/>
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.5" stroke="#2A9D8F" stroke-opacity="0.18" stroke-width="1.2"/>
+
+  <!-- Minimalist Porcelain Clock Dial Face & Inset Cardinal Ticks -->
+  <circle cx="24" cy="24" r="19.1" fill="#FFFFFF" fill-opacity="0.56" stroke="#2A9D8F" stroke-opacity="0.24" stroke-width="1.15"/>
+  <!-- 12 o'clock Dawn Tick (Coral-Peach) -->
+  <line x1="24" y1="6.8" x2="24" y2="8.2" stroke="#E78A68" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- 3, 6, 9 o'clock Celadon Ticks -->
+  <line x1="39.8" y1="24" x2="41.2" y2="24" stroke="#6EB9AD" stroke-width="1.45" stroke-linecap="round"/>
+  <line x1="24" y1="39.8" x2="24" y2="41.2" stroke="#6EB9AD" stroke-width="1.45" stroke-linecap="round"/>
+  <line x1="6.8" y1="24" x2="8.2" y2="24" stroke="#6EB9AD" stroke-width="1.45" stroke-linecap="round"/>
+
+  <!-- Geometric Clock-Petal "W" (Celadon Mint-Teal) -->
+  <path
+    d="M 11.40 19.00 L 14.72 30.62 A 2.60 2.60 0 0 0 19.56 31.03 L 22.20 25.55 A 2.00 2.00 0 0 1 25.80 25.55 L 28.44 31.03 A 2.60 2.60 0 0 0 33.28 30.62 L 36.60 19.00"
+    stroke="url(#wela-teal)"
+    stroke-width="3.85"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Center Clock Pivot Ceramic Jewel (smoothly seated inside W peak) -->
+  <circle cx="24" cy="24.55" r="2.05" fill="url(#wela-teal)"/>
+  <circle cx="24" cy="24.55" r="0.98" fill="#F7FCFA"/>
+
+  <!-- Morning Light Lotus-Petal Clock Hand (12 o'clock, Warm Coral-Peach) -->
+  <path
+    d="M 24 11.3 C 25.4 13.05 26.2 14.9 26.2 16.55 C 26.2 18.2 25.15 19.6 24 20.55 C 22.85 19.6 21.8 18.2 21.8 16.55 C 21.8 14.9 22.6 13.05 24 11.3 Z"
+    fill="url(#wela-coral)"
+  />
+</svg>
